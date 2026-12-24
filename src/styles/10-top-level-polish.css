@@ -26,9 +26,11 @@ html[data-uab-shell="app"] body > header .ttl p {
   }
 
   html[data-uab-shell="app"] body > header .logo {
-    width: 26px !important;
-    height: 26px !important;
-    border-radius: 7px !important;
+    width: 30px !important;
+    height: 30px !important;
+    border-radius: 8px !important;
+    border: 1px solid rgba(255, 255, 255, 0.14) !important;
+    box-shadow: 0 2px 8px -2px rgba(0, 0, 0, 0.45) !important;
   }
 
   html[data-uab-shell="app"] body > header .ttl {
@@ -687,9 +689,10 @@ html body #guideDlg .hint {
   }
 
   html[data-uab-shell="app"] body > header .logo {
-    width: 30px !important;
-    height: 30px !important;
-    border-radius: 8px !important;
+    width: 34px !important;
+    height: 34px !important;
+    border-radius: 9px !important;
+    border: 1px solid rgba(255, 255, 255, 0.14) !important;
   }
 
   html[data-uab-shell="app"] body > header .ttl h1 {

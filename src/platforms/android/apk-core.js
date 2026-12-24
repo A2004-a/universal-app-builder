@@ -361,7 +361,7 @@ const ApkCore = (() => {
     const pkcs8 = new Uint8Array(await crypto.subtle.exportKey('pkcs8', kp.privateKey));
     const serial = crypto.getRandomValues(new Uint8Array(8)); serial[0] = (serial[0] & 0x7f) | 0x01;
     const algId = seq(oid('1.2.840.113549.1.1.11'), Uint8Array.of(5, 0));
-    const nameDer = seq(set(seq(oid('2.5.4.3'), der.utf8(commonName))), set(seq(oid('2.5.4.10'), der.utf8('HTML to APK'))));
+    const nameDer = seq(set(seq(oid('2.5.4.3'), der.utf8(commonName))), set(seq(oid('2.5.4.10'), der.utf8('Universal App Builder'))));
     const now = new Date(), later = new Date(now); later.setUTCFullYear(now.getUTCFullYear() + 30);
     const tbs = seq(tlv(0xa0, der.int(Uint8Array.of(2))), der.int(serial), algId, nameDer, seq(der.time(now), der.time(later)), nameDer, spki);
     const sig = new Uint8Array(await crypto.subtle.sign(RSA_ALG, kp.privateKey, tbs));
@@ -435,10 +435,10 @@ const ApkCore = (() => {
   async function signJar(entries, key) {
     const CRLF = '\r\n', b64s = u => btoa(String.fromCharCode(...u));
     const wrap = line => { let out = '', cur = '', n = 0; for (const ch of line) { const l = te.encode(ch).length; if (n + l > 72) { out += cur + CRLF; cur = ' '; n = 1; } cur += ch; n += l; } return out + cur + CRLF; };
-    let mf = 'Manifest-Version: 1.0' + CRLF + 'Created-By: HTML to APK' + CRLF + CRLF; const secs = [];
+    let mf = 'Manifest-Version: 1.0' + CRLF + 'Created-By: Universal App Builder' + CRLF + CRLF; const secs = [];
     for (const e of entries) { const sec = wrap('Name: ' + e.name) + 'SHA-256-Digest: ' + b64s(await sha256(e.data)) + CRLF + CRLF; secs.push(sec); mf += sec; }
     const mfB = te.encode(mf);
-    let sf = 'Signature-Version: 1.0' + CRLF + 'Created-By: HTML to APK' + CRLF + 'SHA-256-Digest-Manifest: ' + b64s(await sha256(mfB)) + CRLF + CRLF;
+    let sf = 'Signature-Version: 1.0' + CRLF + 'Created-By: Universal App Builder' + CRLF + 'SHA-256-Digest-Manifest: ' + b64s(await sha256(mfB)) + CRLF + CRLF;
     for (let i = 0; i < entries.length; i++) sf += wrap('Name: ' + entries[i].name) + 'SHA-256-Digest: ' + b64s(await sha256(te.encode(secs[i]))) + CRLF + CRLF;
     const sfB = te.encode(sf);
     const rd = (b, p) => { let l = b[p + 1], h = 2; if (l & 0x80) { const n = l & 127; l = 0; for (let i = 0; i < n; i++) l = l * 256 + b[p + 2 + i]; h = 2 + n; } return { s: p, e: p + h + l, c: p + h }; };

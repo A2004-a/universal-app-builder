@@ -45,6 +45,14 @@ function loadRealIcon(size) {
   return new Uint8Array(fs.readFileSync(p));
 }
 
+function loadAsset(relFromIconDir) {
+  const p = path.join(ICON_DIR, relFromIconDir);
+  if (!fs.existsSync(p)) {
+    throw new Error(`Missing generated asset: ${p}`);
+  }
+  return new Uint8Array(fs.readFileSync(p));
+}
+
 /**
  * Deterministic zero-dependency ES module graph flattener for our local src/ modules.
  * Converts src/main.js + all local imports into one classic IIFE compatible with file://.
@@ -114,6 +122,7 @@ function collectPackagedAppFiles() {
   add('manifest.webmanifest');
   add('sw.js');
   add('package.json');
+  add('public/icons/generated/icon-32.png');
   add('public/icons/generated/icon-180.png');
   add('public/icons/generated/icon-192.png');
   add('public/icons/generated/icon-512.png');
@@ -204,7 +213,7 @@ function loadPureJsEngines() {
   vm.createContext(sandbox);
   vm.runInContext(
     `${apkCoreSrc}\n${dexSrc}\n${injectHeadSlice}\n${winSlice}\n${deskSlice}\n${msixSlice}\n` +
-    `this.__ENG = { ApkCore, DEX_B64, EXE_B64, EXE_MANIFEST, buildExe, parseExe, exeVersionNums, exeVersionInfo, exeAddResources, peChecksum, exeSetChecksum, exeFileFix, icnsFromPng, tarBytes, gzipBytes, desktopEntries, makeDmg, verifyDmg, msixVersion, msixIdentity, msixPackage };`,
+    `this.__ENG = { ApkCore, DEX_B64, EXE_B64, EXE_MANIFEST, buildExe, parseExe, exeVersionNums, exeVersionInfo, exeAddResources, peChecksum, exeSetChecksum, exeFileFix, icnsFromPng, tarBytes, gzipBytes, desktopEntries, macAlias, dsStoreFile, makeDmg, verifyDmg, msixVersion, msixIdentity, msixPackage };`,
     sandbox
   );
   return sandbox.__ENG;
@@ -221,7 +230,7 @@ function makeUnblockCmd(exeName) {
   ].join('\r\n');
 }
 
-function makeWinReadme(exeName, ver) {
+function makeWinReadme(exeName, ver, exeSha256) {
   return [
     `${APP_NAME} v${ver} for Windows 10 and 11 (64-bit)`,
     '==================================================',
@@ -233,6 +242,10 @@ function makeWinReadme(exeName, ver) {
     '',
     'IF WINDOWS SHOWS "SmartScreen" OR "Unrecognized app"',
     'This .exe is unsigned (no paid Authenticode cert). Click "More info" -> "Run anyway".',
+    '',
+    'VERIFY INTEGRITY (PowerShell)',
+    `Get-FileHash .\\${exeName} -Algorithm SHA256`,
+    `Expected SHA-256: ${exeSha256}`,
     '',
     `Version: ${ver}`,
     `Package ID: ${APP_ID}`,
@@ -282,7 +295,8 @@ async function main() {
     if (!verified) throw new Error(`Verification failed for ${name}: ${verificationNote}`);
   };
 
-  // 1. Android APK (Signed v2 + classic universal-bundle.js + real 512px icon)
+  // 1. Android APK (Signed v2 + adaptive icon + dark system bars + classic universal-bundle.js)
+  const androidIconLayer = loadAsset('android-icon-layer.png');
   const apkOpts = {
     packageName: APP_ID,
     appName: APP_NAME,
@@ -292,18 +306,20 @@ async function main() {
     cleartext: false,
     fullscreen: false,
     screenOrientation: -1,
+    bars: { status: '#0c0f15', nav: '#0c0f15' },
     dex: dexBytes,
     iconPng: iconSet[512],
+    iconLayer: androidIconLayer,
     files: appFiles,
   };
   const apkBytes = await eng.ApkCore.buildApk(apkOpts, key);
   const vApk = await eng.ApkCore.verifyApk(apkBytes, key);
-  save(`${APP_SLUG}-v${VER_NAME}.apk`, apkBytes, 'android', 'APK (v2 signed)', Boolean(vApk === true || vApk?.ok || vApk?.valid), 'Real 512px logo + bundled UI; verifyApk v2 PASS');
+  save(`${APP_SLUG}-v${VER_NAME}.apk`, apkBytes, 'android', 'APK (v2 signed)', Boolean(vApk === true || vApk?.ok || vApk?.valid), '512px + adaptive icon (v26) + dark system bars; verifyApk v2 PASS');
 
-  // 2. Android AAB (JAR v1 signed + real 512px icon)
+  // 2. Android AAB (JAR v1 signed + adaptive icon + targetSdk 36)
   const aabBytes = await eng.ApkCore.buildAab(apkOpts, key);
   const vAab = await eng.ApkCore.verifyJar(aabBytes, key);
-  save(`${APP_SLUG}-v${VER_NAME}.aab`, aabBytes, 'android', 'AAB (JAR v1 signed)', Boolean(vAab === true || vAab?.ok || vAab?.valid), 'Real 512px logo + bundled UI; verifyJar PASS');
+  save(`${APP_SLUG}-v${VER_NAME}.aab`, aabBytes, 'android', 'AAB (JAR v1 signed)', Boolean(vAab === true || vAab?.ok || vAab?.valid), '512px + adaptive icon (v26) + targetSdk 36; verifyJar PASS');
 
   // 3. Windows x64 .exe — EXACT exeBundle() contract!
   const winFiles = appFiles.map((f) => ({ path: f.path, data: new Uint8Array(f.data) }));
@@ -372,11 +388,12 @@ async function main() {
     `PE+checksum PASS; __cfg complete (stamp=${stamp}); ${back.files.size} entries incl. EXE_SHIM + universal-bundle.js (unsigned)`
   );
 
-  // 4. Windows shareable .zip (EXE + Unblock helper + README)
+  // 4. Windows shareable .zip (EXE + Unblock helper + README with SHA-256)
+  const exeSha256 = sha256(exeBytes);
   const winZip = await createZip([
     { path: exeFileName, data: exeBytes },
     { path: 'Unblock and Open.cmd', data: new TextEncoder().encode(makeUnblockCmd(exeFileName)) },
-    { path: 'READ ME FIRST.txt', data: new TextEncoder().encode(makeWinReadme(exeFileName, VER_NAME)) },
+    { path: 'READ ME FIRST.txt', data: new TextEncoder().encode(makeWinReadme(exeFileName, VER_NAME, exeSha256)) },
   ], { compress: true });
   const winZipNames = listZipEntries(winZip).map((e) => e.name);
   save(
@@ -408,15 +425,24 @@ async function main() {
     `Fixed App.exe + real opaque 44/50/150px icons; v${msixVer} (unsigned for Partner Center)`
   );
 
-  // 6. macOS .app in .zip (full multi-size .icns 16–1024px + file://-safe universal-bundle.js)
+  // 6. macOS .app in .zip (Apple HIG squircle RGBA .icns 16–1024px + file://-safe universal-bundle.js)
+  const macIconSet = {
+    16: loadAsset('mac-icns/icon-16.png'),
+    32: loadAsset('mac-icns/icon-32.png'),
+    64: loadAsset('mac-icns/icon-64.png'),
+    128: loadAsset('mac-icns/icon-128.png'),
+    256: loadAsset('mac-icns/icon-256.png'),
+    512: loadAsset('mac-icns/icon-512.png'),
+    1024: loadAsset('mac-icns/icon-1024.png'),
+  };
   const macEntries = eng.desktopEntries('mac', {
     appName: APP_NAME,
     id: APP_ID,
     ver: VER_NAME,
     entry: 'index.html',
     files: appFiles,
-    png: iconSet[512],
-    icons: iconSet,
+    png: macIconSet[512],
+    icons: macIconSet,
     slug: APP_SLUG,
     cat: 'developer-tools',
     copy: 'MIT License — Universal App Builder',
@@ -430,21 +456,34 @@ async function main() {
     'macos',
     '.app bundle (.zip)',
     macZipNames.some((n) => n.endsWith('.app/Contents/Info.plist')) && macZipNames.some((n) => n.endsWith('src/universal-bundle.js')),
-    `Full 16–1024px .icns + universal-bundle.js (${macZipNames.length} entries, unsigned)`
+    `HIG squircle 16–1024px .icns + universal-bundle.js (${macZipNames.length} entries, unsigned)`
   );
 
-  // 7. macOS .dmg (compressed UDIF HFS+ + verifyDmg)
-  const dmgBlob = await eng.makeDmg(macEntries, `${APP_NAME} v${VER_NAME}`, Math.floor(Date.now() / 1000));
+  // 7. macOS .dmg (compressed UDIF HFS+ with .background/bg.png, .VolumeIcon.icns, .DS_Store & real HFS+ epoch!)
+  const dmgVolName = `${APP_NAME} v${VER_NAME}`;
+  const hfsWhen = (Math.floor(Date.now() / 1000) + 2082844800) >>> 0;
+  const dmgBg = loadAsset('dmg-bg.png');
+  const volIconSet = Object.fromEntries(Object.entries(macIconSet).filter(([k]) => Number(k) <= 256));
+  const volIconIcns = eng.icnsFromPng(null, volIconSet);
+  const bgAlias = eng.macAlias({ vol: dmgVolName, when: hfsWhen, parentId: 16, fileId: 17, parent: '.background', file: 'bg.png' });
+  const dmgDsStore = eng.dsStoreFile(`${APP_NAME}.app`, 'READ ME FIRST.txt', bgAlias);
+  const dmgEntries = [
+    { name: '.background/bg.png', data: dmgBg },
+    ...macEntries,
+    { name: '.VolumeIcon.icns', data: volIconIcns },
+    { name: '.DS_Store', data: dmgDsStore },
+  ];
+  const dmgBlob = await eng.makeDmg(dmgEntries, dmgVolName, hfsWhen);
   const dmgBytes = dmgBlob instanceof Uint8Array ? dmgBlob : new Uint8Array(await dmgBlob.arrayBuffer());
   const dmgMagic = Buffer.from(dmgBytes.subarray(dmgBytes.length - 512, dmgBytes.length - 508)).toString('ascii');
-  const dmgProblems = await eng.verifyDmg(dmgBlob, macEntries, { volName: `${APP_NAME} v${VER_NAME}` });
+  const dmgProblems = await eng.verifyDmg(dmgBlob, dmgEntries, { volName: dmgVolName });
   save(
     `${APP_SLUG}-v${VER_NAME}-macos.dmg`,
     dmgBytes,
     'macos',
     'DMG (UDIF HFS+)',
     dmgMagic === 'koly' && dmgProblems.length === 0,
-    `Full 16–1024px .icns + universal-bundle.js; UDIF koly valid; verifyDmg problems=${dmgProblems.length}`
+    `Squircle .icns + .VolumeIcon.icns + bg + .DS_Store; HFS+ epoch fixed; verifyDmg problems=${dmgProblems.length}`
   );
 
   // 8. Linux .tar.gz (real 512px icon + file://-safe universal-bundle.js)
@@ -500,15 +539,64 @@ async function main() {
     `Installable PWA + universal-bundle.js + 192/512px maskable icons (${pwaNames.length} entries)`
   );
 
-  // 10. iOS Web App / Capacitor Kit .zip
+  // 10. iOS Web App / Capacitor Kit .zip (complete AppIcon.appiconset + Contents.json + touch icon link)
   const iosCap = generateIosCapacitorConfig({ name: APP_NAME, appId: APP_ID }, { backgroundColor: '#0f172a' });
-  const iosNotice = `iOS Build Notice (v${VER_NAME})\n=========================\nFinal iOS .ipa compilation, device signing, provisioning profiles, and App Store uploads\nREQUIRE a macOS computer with Xcode and an Apple Developer Program account.\nThis kit includes real apple-touch-icon.png (180x180), icon-512.png, web bundle (with universal-bundle.js), and capacitor.config.json.\n`;
+  const iosIconContents = {
+    images: [
+      { size: '60x60', idiom: 'iphone', filename: 'icon-120.png', scale: '2x' },
+      { size: '60x60', idiom: 'iphone', filename: 'icon-180.png', scale: '3x' },
+      { size: '76x76', idiom: 'ipad', filename: 'icon-152.png', scale: '2x' },
+      { size: '83.5x83.5', idiom: 'ipad', filename: 'icon-167.png', scale: '2x' },
+      { size: '1024x1024', idiom: 'ios-marketing', filename: 'icon-1024.png', scale: '1x' },
+    ],
+    info: { version: 1, author: 'universal-app-builder' },
+  };
+  const iosWebFiles = appFiles.map((f) => {
+    if (f.path !== 'index.html') return f;
+    let html = new TextDecoder().decode(f.data);
+    if (!/rel="apple-touch-icon"\s+href="\.\/apple-touch-icon\.png"/i.test(html)) {
+      html = html.replace(
+        /<\/head>/i,
+        '  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">\n</head>'
+      );
+    }
+    return { path: f.path, data: new TextEncoder().encode(html) };
+  });
+  const iosNotice = [
+    `${APP_NAME} — iOS Capacitor Kit (v${VER_NAME})`,
+    '=================================================',
+    '',
+    'IMPORTANT PLATFORM REQUIREMENT',
+    'Final iOS .ipa compilation, code signing, provisioning profiles, and App Store / TestFlight',
+    'uploads REQUIRE a macOS computer with Xcode and an Apple Developer Program account.',
+    '',
+    'INCLUDED IN THIS KIT',
+    '- capacitor.config.json (configured for com.universal.appbuilder)',
+    '- www/ (complete offline web bundle with classic universal-bundle.js)',
+    '- www/apple-touch-icon.png (180x180 opaque RGB) + www/icon-512.png',
+    '- ios/App/App/Assets.xcassets/AppIcon.appiconset/ (120, 152, 167, 180, 1024 opaque RGB + Contents.json)',
+    '',
+    'SETUP ON MACOS',
+    '1. npm init -y && npm install @capacitor/core @capacitor/cli @capacitor/ios',
+    '2. npx cap add ios',
+    '3. Copy ios/App/App/Assets.xcassets/AppIcon.appiconset/ into the generated Xcode project',
+    '4. npx cap sync ios && npx cap open ios',
+    '5. In Xcode: Signing & Capabilities -> select your Team -> Archive / Run on Simulator or Device.',
+    '',
+  ].join('\n');
+  const appIconDir = 'ios/App/App/Assets.xcassets/AppIcon.appiconset';
   const iosZip = await createZip([
     { path: 'capacitor.config.json', data: new TextEncoder().encode(JSON.stringify(iosCap, null, 2)) },
     { path: 'README-IOS-MACOS-REQUIRED.txt', data: new TextEncoder().encode(iosNotice) },
-    { path: 'www/apple-touch-icon.png', data: iconSet[180] },
+    { path: `${appIconDir}/Contents.json`, data: new TextEncoder().encode(JSON.stringify(iosIconContents, null, 2)) },
+    { path: `${appIconDir}/icon-120.png`, data: loadAsset('ios/icon-120.png') },
+    { path: `${appIconDir}/icon-152.png`, data: loadAsset('ios/icon-152.png') },
+    { path: `${appIconDir}/icon-167.png`, data: loadAsset('ios/icon-167.png') },
+    { path: `${appIconDir}/icon-180.png`, data: loadAsset('ios/icon-180.png') },
+    { path: `${appIconDir}/icon-1024.png`, data: loadAsset('ios/icon-1024.png') },
+    { path: 'www/apple-touch-icon.png', data: loadAsset('ios/icon-180.png') },
     { path: 'www/icon-512.png', data: iconSet[512] },
-    ...appFiles.map((f) => ({ path: `www/${f.path}`, data: f.data })),
+    ...iosWebFiles.map((f) => ({ path: `www/${f.path}`, data: f.data })),
   ], { compress: true });
   const iosNames = listZipEntries(iosZip).map((e) => e.name);
   save(
@@ -516,8 +604,8 @@ async function main() {
     iosZip,
     'ios',
     'iOS Kit (.zip)',
-    iosNames.includes('capacitor.config.json') && iosNames.includes('www/apple-touch-icon.png'),
-    `Real 180px apple-touch-icon.png + universal-bundle.js (${iosNames.length} entries; .ipa requires macOS+Xcode)`
+    iosNames.includes('capacitor.config.json') && iosNames.includes(`${appIconDir}/Contents.json`) && iosNames.includes('www/apple-touch-icon.png'),
+    `Full AppIcon.appiconset (120–1024 opaque RGB) + universal-bundle.js (${iosNames.length} entries; .ipa requires macOS+Xcode)`
   );
 
   const checksumText = results.map((r) => `${r.sha256}  ${r.name}`).join('\n') + '\n';

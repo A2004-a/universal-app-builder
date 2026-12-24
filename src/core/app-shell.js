@@ -213,9 +213,15 @@ export function mountNativeAppShell({ doc = globalThis.document, storage = globa
       title: 'Jump to App Details',
       onclick: () => setView('details', { focusTop: true }),
     },
-    projNameEl,
-    projPkgEl,
-    projMetaEl
+    makeEl('img', {
+      src: './public/icons/header-logo.png',
+      alt: '',
+      width: 30,
+      height: 30,
+      class: 'uab-pc-icon',
+      decoding: 'async',
+    }),
+    makeEl('div', { class: 'uab-pc-body' }, projNameEl, projPkgEl, projMetaEl)
   );
 
   const railFooter = makeEl(

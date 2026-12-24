@@ -76,11 +76,11 @@
   /* Active Project mini card anchored at sidebar bottom */
   .uab-proj-card {
     display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 2px;
+    flex-direction: row;
+    align-items: center;
+    gap: 10px;
     width: 100%;
-    padding: 10px 11px;
+    padding: 9px 10px;
     margin-bottom: 10px;
     border-radius: 10px;
     border: 1px solid var(--line);
@@ -90,6 +90,25 @@
     cursor: pointer;
     box-shadow: var(--shadow-sm);
     transition: border-color 0.12s ease, background 0.12s ease;
+  }
+
+  .uab-pc-icon {
+    width: 32px;
+    height: 32px;
+    flex: 0 0 32px;
+    border-radius: 8px;
+    object-fit: cover;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+  }
+
+  .uab-pc-body {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 1px;
+    min-width: 0;
+    flex: 1 1 auto;
   }
 
   .uab-proj-card:hover {

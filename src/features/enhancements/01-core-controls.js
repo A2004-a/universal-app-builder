@@ -333,7 +333,8 @@ new MutationObserver(u).observe(e,{childList:true});u()})();
   var h=document.head;
   function add(rel,href){var e=document.createElement('link');e.rel=rel;e.href=href;h.appendChild(e)}
   function meta(n,c){var m=document.createElement('meta');m.name=n;m.content=c;h.appendChild(m)}
-  add('manifest','manifest.webmanifest'); add('apple-touch-icon','./public/icons/generated/icon-180.png');
+  if(!document.querySelector('link[rel="manifest"]'))add('manifest','manifest.webmanifest');
+  if(!document.querySelector('link[rel="apple-touch-icon"]'))add('apple-touch-icon','./public/icons/generated/icon-180.png');
   meta('mobile-web-app-capable','yes'); meta('apple-mobile-web-app-title','Universal App Builder');
   /* a small message with one button; also used by the Install button on iPhone and iPad */
   window.h2aNote=function(msg,label,fn){
