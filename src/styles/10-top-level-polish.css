@@ -379,7 +379,159 @@ html body .tg > strong {
   }
 }
 
-/* ---------- 8. Mobile Header & Compact Refinement ---------- */
+/* ---------- 9. Modern Native Settings Card (#setCard — Desktop & Mobile!) ---------- */
+html body #setCard {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  padding: 6px 0 12px !important;
+}
+
+html body #setCard::before,
+html body #setCard::after {
+  content: none !important;
+  display: none !important;
+}
+
+html body #setCard .setH {
+  margin: 22px 4px 8px !important;
+  font-size: 0.72rem !important;
+  font-weight: 650 !important;
+  text-transform: uppercase !important;
+  letter-spacing: 0.06em !important;
+  color: var(--muted) !important;
+}
+
+html body #setCard .setH:first-child {
+  margin-top: 2px !important;
+}
+
+html body #setCard .setBox {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) !important;
+  gap: 1px !important;
+  background: var(--line) !important;
+  border: 1px solid var(--line) !important;
+  border-radius: 12px !important;
+  overflow: hidden !important;
+  box-shadow: var(--shadow-sm) !important;
+}
+
+@media screen and (min-width: 760px) {
+  html body #setCard .setBox {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+
+  html body #setCard .setBox > .setRow:last-child:nth-child(odd) {
+    grid-column: 1 / -1 !important;
+  }
+}
+
+html body #setCard .setRow {
+  display: flex !important;
+  align-items: center !important;
+  gap: 14px !important;
+  width: 100% !important;
+  min-height: 64px !important;
+  padding: 13px 16px !important;
+  margin: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: var(--panel) !important;
+  color: var(--text) !important;
+  text-align: left !important;
+  box-shadow: none !important;
+  cursor: pointer !important;
+  transition: background 0.12s ease !important;
+}
+
+html body #setCard .setRow:hover {
+  background: var(--panel2) !important;
+}
+
+html body #setCard .setRow:active {
+  background: var(--panel3) !important;
+  transform: none !important;
+}
+
+html body #setCard .setRow::after {
+  content: "›";
+  margin-left: auto;
+  padding-left: 8px;
+  font-size: 1.25rem;
+  line-height: 1;
+  color: var(--muted);
+  opacity: 0.55;
+  flex-shrink: 0;
+}
+
+html body #setCard .setRow > i {
+  flex: 0 0 36px !important;
+  width: 36px !important;
+  height: 36px !important;
+  border-radius: 9px !important;
+  display: grid !important;
+  place-items: center !important;
+  background: var(--accent-soft) !important;
+  color: var(--accent-text) !important;
+  border: 1px solid color-mix(in srgb, var(--accent) 18%, transparent) !important;
+  font-style: normal !important;
+  font-size: 16px !important;
+  line-height: 1 !important;
+}
+
+html body #setCard .setRow > span {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 2px !important;
+  min-width: 0 !important;
+  flex: 1 1 auto !important;
+}
+
+html body #setCard .setRow > span > b {
+  display: block !important;
+  font-size: 0.87rem !important;
+  font-weight: 600 !important;
+  color: var(--text) !important;
+  line-height: 1.25 !important;
+}
+
+html body #setCard .setRow > span > small {
+  display: block !important;
+  font-size: 0.76rem !important;
+  font-weight: 400 !important;
+  color: var(--muted) !important;
+  line-height: 1.35 !important;
+  white-space: normal !important;
+}
+
+html body #setCard #storeUse {
+  margin: 14px 0 8px !important;
+  padding: 8px 14px !important;
+  border-radius: 8px !important;
+  background: var(--panel2) !important;
+  border: 1px solid var(--line) !important;
+  font-size: 0.76rem !important;
+  color: var(--muted) !important;
+  text-align: center !important;
+}
+
+html body #setCard #devDrawer {
+  margin: 10px 0 14px !important;
+  background: var(--panel) !important;
+  border: 1px solid var(--line) !important;
+  border-radius: 12px !important;
+}
+
+html body #setCard .setAbout {
+  margin: 18px 0 4px !important;
+  text-align: center !important;
+  font-size: 0.78rem !important;
+  line-height: 1.55 !important;
+  color: var(--muted) !important;
+}
+
+/* ---------- 10. Mobile Header & Compact Refinement ---------- */
 @media screen and (max-width: 860px) {
   .uab-hdr-crumb,
   html[data-uab-shell="app"] .uab-canvas::before {
