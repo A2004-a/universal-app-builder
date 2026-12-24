@@ -115,7 +115,7 @@ fs = load_font(['C:/Windows/Fonts/segoeui.ttf', 'C:/Windows/Fonts/arial.ttf'], 2
 for text, fnt, y, fill in [
     ('Drag Universal App Builder to Applications', ft, 108, (241, 245, 249)),
     ('Then open it from Launchpad or the Applications folder', fs, 166, (148, 163, 184)),
-    ('Universal App Builder  ·  v0.0.1  ·  Right-click -> Open on first launch', fs, 718, (100, 116, 139)),
+    ('Universal App Builder  ·  v0.0.1  ·  First launch: Privacy & Security > Open Anyway', fs, 718, (100, 116, 139)),
 ]:
     tb = d.textbbox((0, 0), text, font=fnt)
     d.text(((W - (tb[2] - tb[0])) // 2, y), text, fill=fill, font=fnt)
@@ -626,8 +626,24 @@ async function main() {
     }
     return { path: f.path, data: new TextEncoder().encode(swText) };
   });
+  const pwaReadme = [
+    `${APP_NAME} — Web / PWA Bundle (v${VER_NAME})`,
+    '================================================',
+    '',
+    'HOW TO RUN',
+    'Do NOT double-click index.html directly via file:// — browsers block',
+    'manifest.webmanifest and offline Service Workers (sw.js) over file://.',
+    '',
+    'Serve this folder over http://localhost or HTTPS:',
+    '  Python:  python -m http.server 8000    (open http://localhost:8000)',
+    '  Node:    npx serve .',
+    '',
+    'Or deploy this folder to any static HTTPS host (GitHub Pages, Netlify, Cloudflare Pages, Vercel).',
+    '',
+  ].join('\n');
   const pwaFiles = [
     ...pwaAppFiles,
+    { path: 'READ-ME-FIRST-WEB.txt', data: new TextEncoder().encode(pwaReadme) },
     { path: 'icons/icon-192.png', data: iconSet[192] },
     { path: 'icons/icon-512.png', data: iconSet[512] },
   ];
@@ -698,6 +714,11 @@ async function main() {
     '3. Copy ios/App/App/Assets.xcassets/AppIcon.appiconset/ into the generated Xcode project',
     '4. npx cap sync ios && npx cap open ios',
     '5. In Xcode: Signing & Capabilities -> select your Team -> Archive / Run on Simulator or Device.',
+    '6. If iPhone says "Untrusted Developer" after Xcode sideloading: Settings -> General -> VPN & Device Management -> Trust.',
+    '',
+    'FREE NO-XCODE OPTION (iPhone / iPad Web App)',
+    'Host the www/ folder on any HTTPS server -> open in Safari -> Share -> Add to Home Screen.',
+    'It runs full-screen with the bundled 180x180 apple-touch-icon.png.',
     '',
   ].join('\n');
   const appIconDir = 'ios/App/App/Assets.xcassets/AppIcon.appiconset';

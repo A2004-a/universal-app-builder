@@ -468,7 +468,7 @@ async function main() {
   assert(lp && pngInfo(linuxMap.get(lp).data)?.width === 512, 'Linux icon.png missing or not 512px');
   const lInstallKey = [...linuxMap.keys()].find((k) => k.endsWith('/install.sh'));
   const lInstall = new TextDecoder().decode(linuxMap.get(lInstallKey).data);
-  assert(lInstall.includes('StartupWMClass='), 'Linux install.sh missing StartupWMClass');
+  assert(lInstall.includes('StartupWMClass=') && lInstall.includes('metadata::trusted true'), 'Linux install.sh missing StartupWMClass or gio trusted flag');
   const lReadmeKey = [...linuxMap.keys()].find((k) => k.endsWith('/READ ME FIRST.txt'));
   const lReadme = new TextDecoder().decode(linuxMap.get(lReadmeKey).data);
   assert(!/HTML to APK/i.test(lReadme), 'Linux README still contains stale "HTML to APK"');
@@ -478,7 +478,7 @@ async function main() {
   const pwaName = `${SLUG}-v${VER}-pwa.zip`;
   const pwa = readPkg(pwaName);
   const pwaMap = parseZipFileMap(pwa);
-  assert(pwaMap.has('manifest.webmanifest') && pwaMap.has('sw.js') && pwaMap.has('src/universal-bundle.js'), 'PWA ZIP missing core files');
+  assert(pwaMap.has('manifest.webmanifest') && pwaMap.has('sw.js') && pwaMap.has('src/universal-bundle.js') && pwaMap.has('READ-ME-FIRST-WEB.txt'), 'PWA ZIP missing core files');
   assertHtmlRefsPresent(pwaMap, '', 'PWA');
   const pwaSwText = new TextDecoder().decode(pwaMap.get('sw.js').data);
   assert(pwaSwText.includes('./src/universal-bundle.js') && pwaSwText.includes('./src/styles/10-top-level-polish.css'), 'PWA sw.js missing bundle or CSS precache entries');

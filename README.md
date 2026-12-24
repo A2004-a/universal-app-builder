@@ -17,7 +17,7 @@ Click any link below to download the verified release package directly from [Git
 | --- | --- | ---: | :---: | --- |
 | **Android** | Signed APK (v2) | 1.27 MB | [Download `.apk`](https://github.com/A2004-a/universal-app-builder/releases/download/v0.0.1/universal-app-builder-v0.0.1.apk) | 512px + adaptive icon (v26) + `#0c0f15` `windowBackground` · `verifyApk` v2 PASS |
 | **Android** | Signed AAB (JAR v1) | 1.27 MB | [Download `.aab`](https://github.com/A2004-a/universal-app-builder/releases/download/v0.0.1/universal-app-builder-v0.0.1.aab) | 512px + **adaptive icon (v26)** + `targetSdk 36` · `verifyJar` PASS (upload keystore for Play Store) |
-| **Windows** | Recommended ZIP Bundle | 1015.1 KB | [Download `win-x64.zip`](https://github.com/A2004-a/universal-app-builder/releases/download/v0.0.1/universal-app-builder-v0.0.1-win-x64.zip) | `.exe` + **`Unblock and Open.cmd`** + SHA-256 PowerShell README (extract first!) |
+| **Windows** | Recommended ZIP Bundle | 1015.3 KB | [Download `win-x64.zip`](https://github.com/A2004-a/universal-app-builder/releases/download/v0.0.1/universal-app-builder-v0.0.1-win-x64.zip) | `.exe` + **`Unblock and Open.cmd`** + SHA-256 PowerShell README (extract first!) |
 | **Windows** | Portable EXE (x64) | 2.39 MB | [Download `.exe`](https://github.com/A2004-a/universal-app-builder/releases/download/v0.0.1/universal-app-builder-v0.0.1-win-x64.exe) | Fixed `__cfg` + PE checksum + `file://` bundle + real 16–256px icons · unsigned |
 | **Windows** | Store MSIX (x64) | 2.42 MB | [Download `.msix`](https://github.com/A2004-a/universal-app-builder/releases/download/v0.0.1/universal-app-builder-v0.0.1-win-x64.msix) | Fixed `App.exe` + real opaque 44/50/150px icons · unsigned for Partner Center |
 | **macOS** | Disk Image (UDIF HFS+) | 2.54 MB | [Download `.dmg`](https://github.com/A2004-a/universal-app-builder/releases/download/v0.0.1/universal-app-builder-v0.0.1-macos.dmg) | HIG squircle `.icns` + Retina 512px `.VolumeIcon.icns` + bg + `.DS_Store` · `verifyDmg` 0 problems |
@@ -29,6 +29,19 @@ Click any link below to download the verified release package directly from [Git
 | **Manifest** | Release Metadata JSON | — | [release-manifest.json](https://github.com/A2004-a/universal-app-builder/releases/download/v0.0.1/release-manifest.json) | Machine-readable build verification metadata |
 
 > **Platform Signing Note:** iOS `.ipa` builds and macOS code signing/notarization require macOS with Xcode and Apple Developer credentials. Windows Authenticode signing and Google Play Store uploads require your own certificates/keystore.
+
+### First-Launch Security Warnings & Official Fixes (All Platforms)
+
+| Platform | Typical Warning / Error | Cause | Official Fix |
+| --- | --- | --- | --- |
+| **Windows** (`.exe` / `.zip`) | *"These files can't be opened"* / *"Your Internet security settings prevented..."* or SmartScreen | Mark-of-the-Web (`Zone.Identifier`) on unsigned downloaded files | Right-click file → **Properties** → tick **Unblock** → **OK** (or PowerShell `Unblock-File -LiteralPath ".\file.exe"`). For SmartScreen: **More info → Run anyway**. Permanent fix: Authenticode code signing (`signtool`). |
+| **Windows** (`.msix`) | *"Publisher certificate could not be verified"* | `.msix` is unsigned for Partner Center | Upload to Microsoft Store Partner Center, or sign with your own trusted certificate + enable Windows Developer Mode for sideloading. |
+| **macOS** (`.dmg` / `.app.zip`) | *"App is damaged"* / *"Developer cannot be verified"* | Gatekeeper `com.apple.quarantine` on unsigned downloads | macOS 15+: **System Settings → Privacy & Security → Open Anyway**. All macOS versions: `xattr -cr "/Applications/Universal App Builder.app"`. Permanent fix: Apple Developer ID signing + notarization. |
+| **Linux** (`.tar.gz`) | *"Permission denied"* / *"Untrusted application launcher"* | Missing `+x` bit or untrusted `.desktop` file | Run `chmod +x run.sh install.sh uninstall.sh` (or `./install.sh`, which marks the `.desktop` entry trusted). On GNOME/Ubuntu desktop icons: right-click → **Allow Launching**. |
+| **Android** (`.apk`) | *"Unknown apps"* / **Play Protect** warning / *"App not installed"* | Unsigned by Google Play / different signing key | Allow **Install unknown apps**, tap **More details → Install anyway** for dev-key builds. Uninstall any older copy signed with a different key before reinstalling. |
+| **Android** (`.aab`) | Cannot install `.aab` on phone | `.aab` is a Store bundle, not an installer | Install the `.apk` on phones. Upload `.aab` only to **Google Play Console**. |
+| **iOS** (`ios-kit.zip`) | No `.ipa` / *"Untrusted Developer"* | Apple requires macOS + Xcode + Developer account | On Windows/Linux, host `www/` over HTTPS → Safari → **Share → Add to Home Screen**. After Xcode sideloading: **Settings → General → VPN & Device Management → Trust**. |
+| **Web / PWA** (`pwa.zip`) | CORS / `sw.js` error when opened directly | Browsers block manifests & Service Workers on `file://` | Serve over `http://localhost` (`python -m http.server 8000` or `npx serve .`) or deploy to HTTPS. |
 
 ## Screenshots
 
