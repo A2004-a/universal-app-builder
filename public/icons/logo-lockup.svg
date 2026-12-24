@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 380 72" width="380" height="72" fill="none" role="img" aria-label="Universal App Builder">
+  <defs>
+    <linearGradient id="uab-l-tile" x1="8" y1="6" x2="64" y2="66" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#0f172a"/>
+      <stop offset="1" stop-color="#172554"/>
+    </linearGradient>
+    <linearGradient id="uab-l-left" x1="16" y1="26" x2="36" y2="56" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#2563eb"/>
+      <stop offset="1" stop-color="#1d4ed8"/>
+    </linearGradient>
+    <linearGradient id="uab-l-right" x1="36" y1="26" x2="56" y2="56" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#8b5cf6"/>
+      <stop offset="1" stop-color="#6d28d9"/>
+    </linearGradient>
+    <linearGradient id="uab-l-top" x1="18" y1="16" x2="54" y2="34" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#38bdf8"/>
+      <stop offset="1" stop-color="#6366f1"/>
+    </linearGradient>
+    <linearGradient id="uab-l-core" x1="29" y1="30" x2="43" y2="46" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#6ee7b7"/>
+      <stop offset="1" stop-color="#10b981"/>
+    </linearGradient>
+  </defs>
+  <rect x="6" y="6" width="60" height="60" rx="15" fill="url(#uab-l-tile)"/>
+  <rect x="6.75" y="6.75" width="58.5" height="58.5" rx="14.25" stroke="#ffffff" stroke-opacity="0.16" stroke-width="1.5"/>
+  <path d="M36 14L55 24.8L36 35.6L17 24.8L36 14Z" fill="url(#uab-l-top)"/>
+  <path d="M36 18.8L47.2 25.1L36 31.4L24.8 25.1L36 18.8Z" fill="#0f172a" fill-opacity="0.22"/>
+  <path d="M17 27.4L34.2 37.2V57.6L17 47.8V27.4Z" fill="url(#uab-l-left)"/>
+  <path d="M21.4 35.2L29.6 39.8V45L21.4 40.4V35.2Z" fill="#ffffff" fill-opacity="0.2"/>
+  <path d="M55 27.4L37.8 37.2V57.6L55 47.8V27.4Z" fill="url(#uab-l-right)"/>
+  <path d="M50.6 35.2L42.4 39.8V45L50.6 40.4V35.2Z" fill="#ffffff" fill-opacity="0.18"/>
+  <path d="M36 26.8L43.8 31.3V40.3L36 44.8L28.2 40.3V31.3L36 26.8Z" fill="url(#uab-l-core)"/>
+  <path d="M36 26.8L43.8 31.3L36 35.8L28.2 31.3L36 26.8Z" fill="#d1fae5" fill-opacity="0.72"/>
+  <path d="M36 35.8L43.8 31.3V40.3L36 44.8V35.8Z" fill="#059669" fill-opacity="0.35"/>
+  <text x="82" y="36" fill="#0f172a" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif" font-size="22" font-weight="800" letter-spacing="-0.4">Universal App Builder</text>
+  <text x="82" y="55" fill="#475569" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif" font-size="12" font-weight="600" letter-spacing="0.4">HTML → ANDROID · WINDOWS · macOS · LINUX · iOS · WEB</text>
+</svg>

@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" fill="none" role="img" aria-label="Universal App Builder logo">
+  <defs>
+    <linearGradient id="uab-tile" x1="4" y1="4" x2="60" y2="60" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#0f172a"/>
+      <stop offset="1" stop-color="#172554"/>
+    </linearGradient>
+    <linearGradient id="uab-left" x1="12" y1="22" x2="32" y2="52" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#2563eb"/>
+      <stop offset="1" stop-color="#1d4ed8"/>
+    </linearGradient>
+    <linearGradient id="uab-right" x1="32" y1="22" x2="52" y2="52" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#8b5cf6"/>
+      <stop offset="1" stop-color="#6d28d9"/>
+    </linearGradient>
+    <linearGradient id="uab-top" x1="14" y1="12" x2="50" y2="30" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#38bdf8"/>
+      <stop offset="1" stop-color="#6366f1"/>
+    </linearGradient>
+    <linearGradient id="uab-core" x1="25" y1="26" x2="39" y2="42" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#6ee7b7"/>
+      <stop offset="1" stop-color="#10b981"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Clean dark navy rounded tile -->
+  <rect x="2" y="2" width="60" height="60" rx="15" fill="url(#uab-tile)"/>
+  <rect x="2.75" y="2.75" width="58.5" height="58.5" rx="14.25" stroke="#ffffff" stroke-opacity="0.16" stroke-width="1.5"/>
+
+  <!-- Isometric layered cross-platform prism cube (zero letters) -->
+  <!-- Top diamond plane -->
+  <path d="M32 10L51 20.8L32 31.6L13 20.8L32 10Z" fill="url(#uab-top)"/>
+  <!-- Subtle inner cutout bevel on top plane -->
+  <path d="M32 14.8L43.2 21.1L32 27.4L20.8 21.1L32 14.8Z" fill="#0f172a" fill-opacity="0.22"/>
+
+  <!-- Left facet (folded code ribbon) -->
+  <path d="M13 23.4L30.2 33.2V53.6L13 43.8V23.4Z" fill="url(#uab-left)"/>
+  <!-- Left ribbon inner notch (subtle chevron fold) -->
+  <path d="M17.4 31.2L25.6 35.8V41L17.4 36.4V31.2Z" fill="#ffffff" fill-opacity="0.2"/>
+
+  <!-- Right facet (violet app plane) -->
+  <path d="M51 23.4L33.8 33.2V53.6L51 43.8V23.4Z" fill="url(#uab-right)"/>
+  <!-- Right ribbon inner facet -->
+  <path d="M46.6 31.2L38.4 35.8V41L46.6 36.4V31.2Z" fill="#ffffff" fill-opacity="0.18"/>
+
+  <!-- Glowing emerald diamond core sitting at the prism junction -->
+  <path d="M32 22.8L39.8 27.3V36.3L32 40.8L24.2 36.3V27.3L32 22.8Z" fill="url(#uab-core)"/>
+  <path d="M32 22.8L39.8 27.3L32 31.8L24.2 27.3L32 22.8Z" fill="#d1fae5" fill-opacity="0.72"/>
+  <path d="M32 31.8L39.8 27.3V36.3L32 40.8V31.8Z" fill="#059669" fill-opacity="0.35"/>
+</svg>

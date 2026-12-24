@@ -1,0 +1,20 @@
+{
+  "appId": "com.example.myapp",
+  "productName": "My App",
+  "directories": { "output": "dist/windows" },
+  "files": ["www/**/*", "electron/**/*", "package.json"],
+  "win": {
+    "target": [
+      { "target": "nsis", "arch": ["x64", "arm64"] },
+      { "target": "msi", "arch": ["x64"] },
+      { "target": "portable", "arch": ["x64"] },
+      { "target": "appx", "arch": ["x64"] }
+    ],
+    "signAndEditExecutable": true
+  },
+  "nsis": {
+    "oneClick": false,
+    "allowToChangeInstallationDirectory": true,
+    "createDesktopShortcut": true
+  }
+}

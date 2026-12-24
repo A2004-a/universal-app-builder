@@ -1,0 +1,47 @@
+name: Universal App Builder CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+  workflow_dispatch:
+
+jobs:
+  validate-and-test:
+    name: Validate & Test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Validate modular architecture & DOM parity
+        run: node scripts/validate-project.js
+
+      - name: Environment diagnostics
+        run: node scripts/environment-check.js
+
+      - name: Run full test suite (unit, integration, regression, security, e2e, platform)
+        run: npm test
+
+      - name: Build Web/PWA artifact & platform configs
+        run: node scripts/build-all.js --targets=web,android,windows,macos,linux,ios --config-only
+
+      - name: Upload verified build report & Web/PWA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: uab-dist-${{ matrix.os }}
+          path: |
+            dist/*.zip
+            dist/*.json
+            dist/SHA256SUMS.txt

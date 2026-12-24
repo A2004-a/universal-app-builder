@@ -1,0 +1,17 @@
+{
+  "appId": "com.example.myapp",
+  "appName": "My App",
+  "webDir": "www",
+  "bundledWebRuntime": false,
+  "android": {
+    "allowMixedContent": false,
+    "backgroundColor": "#0f1412",
+    "buildOptions": {
+      "keystorePath": "${ANDROID_KEYSTORE_PATH}",
+      "keystorePassword": "${ANDROID_KEYSTORE_PASSWORD}",
+      "keystoreAlias": "${ANDROID_KEY_ALIAS}",
+      "keystoreAliasPassword": "${ANDROID_KEY_PASSWORD}",
+      "releaseType": "AAB"
+    }
+  }
+}

@@ -1,0 +1,531 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="Universal Cross-Platform App Builder — transform HTML, CSS, JS, and web projects into Android APK/AAB, Windows EXE/MSIX, macOS DMG/APP, Linux, iOS, and Web/PWA packages.">
+  <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#070a13">
+  <title>Universal App Builder (HTML to APK &amp; Cross-Platform)</title>
+  <link rel="icon" type="image/svg+xml" href="./public/icons/favicon.svg">
+
+  <!-- Early runtime guard, shared tick scheduler & theme bootstrap -->
+  <script src="./src/core/bootstrap/early-head.js"></script>
+
+  <!-- Modular stylesheets (exact cascade order preserved) -->
+  <link rel="stylesheet" href="./src/styles/01-base.css">
+  <link rel="stylesheet" href="./src/styles/02-layout-patches.css">
+  <link rel="stylesheet" href="./src/styles/03-enhancements.css">
+  <link rel="stylesheet" href="./src/styles/04-ui-theme.css">
+  <link rel="stylesheet" href="./src/styles/05-universal-builder.css">
+  <link rel="stylesheet" href="./src/styles/06-platform-ui.css">
+</head>
+<body>
+<div id="bootNote" role="status" style="position:fixed;left:50%;top:72px;transform:translateX(-50%);z-index:2147483647;background:#14203a;color:#fff;border:1px solid #5ab9ff;border-radius:999px;padding:10px 18px;font:14px system-ui,sans-serif;white-space:nowrap;pointer-events:none">Loading, please wait…</div>
+
+<noscript><p style="margin:0;padding:12px 24px;background:#ffb74d;color:#000">This tool needs JavaScript to build apps. Please turn it on and reload.</p></noscript>
+<a class="skip" href="#main">Skip to main content</a>
+
+<header>
+  <div class="logo" aria-hidden="true"><img src="./public/icons/app-icon.jpg" alt="Universal App Builder" width="38" height="38" style="display:block;width:100%;height:100%;object-fit:cover"></div>
+  <div class="ttl"><h1>Universal App Builder</h1><p>Turn HTML, CSS and JS into Android, Windows, macOS, Linux, iOS and Web/PWA apps. Runs in your browser, even offline.</p></div>
+  <div class="sp"></div>
+  <span class="net" id="netChip" role="status" aria-live="polite" hidden></span>
+  <button class="small" id="guideBtn" aria-haspopup="dialog">Guide</button>
+  <button type="button" class="small" id="mcpBtn" title="Download the MCP server for Claude Code, Codex and OpenCode. Setup steps are at the top of the file.">MCP server</button><button class="small" id="featBtn" aria-expanded="true" aria-controls="promo">Features</button>
+  <button class="small" id="installBtn" hidden title="Install this builder on your device">Install</button>
+  <button class="small" id="themeBtn" title="Toggle theme" aria-label="Toggle theme"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" style="display:block"><circle cx="8" cy="8" r="6.3" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 1.7a6.3 6.3 0 0 1 0 12.6z" fill="currentColor"/></svg></button>
+</header>
+
+<main id="main" tabindex="-1">
+  <section class="promo" id="promo" aria-labelledby="promoH">
+    <div class="top"><div><h2 id="promoH">Your website, as an app, in one click</h2><p>Drop your HTML, CSS and JS. Get a signed Android APK in seconds. Nothing is uploaded: everything runs in your browser, even offline.</p></div>
+      <button class="small" id="promoHide" aria-label="Hide features">Hide</button></div>
+    <div class="feat" id="featList" role="region" aria-label="What this tool can do">
+      <article><h3>Signed Android APK</h3><p>Installs on Android 7.0 and newer. Checked after every build: files inside and signature valid.</p></article>
+      <article><h3>New tools</h3><p>Edit files in the app, make new files, Full backup of a project, all icon sizes, preset suggestion, save certificate, preview errors by file and line, file checksum, policy web page.</p></article>
+      <article><h3>100% private</h3><p>Your files and signing key stay in this browser. No account, no server, no upload.</p></article>
+      <article><h3>Live preview</h3><p>Try your app at phone, tablet or full width before building, with errors shown in the log.</p></article>
+      <article><h3>Smart checks</h3><p>Finds missing files, wrong letter case, broken paths and features an APK cannot run.</p></article>
+      <article><h3>Updates that install</h3><p>Version code goes up each build. Export your key, protected by a passphrase if you like.</p></article>
+      <article><h3>iPhone too</h3><p>Make an iOS web app or an Xcode project kit from the same files.</p></article>
+      <article><h3>Microsoft Store</h3><p>Make a Windows .msix package for Partner Center, with its identity, version and tile icons filled in for you.</p></article>
+      <article><h3>Store assets</h3><p>Play, App Store and Microsoft Store icons, ready-to-paste listing texts for each store, a checklist and a finished privacy policy in one ZIP.</p></article>
+      <article><h3>Lighter apps</h3><p>Optionally shrink big PNG and JPG images to WebP and update their names in your code.</p></article>
+    </div>
+    <div class="cta"><button class="primary" id="promoStart">Start with an example</button></div>
+  </section>
+  <section>
+    <h2><span class="n">1</span>Your web app files</h2>
+    <div class="privacy" role="note"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span><b>We do not store or see your data.</b> Everything runs in your browser, on this device.</span></div>
+    <div class="drop" id="drop">
+      Drop files, a folder or a .zip here
+      <div class="row">
+        <label class="btn">Choose files<input type="file" id="inFiles" multiple hidden></label>
+        <label class="btn">Choose folder<input type="file" id="inDir" webkitdirectory multiple hidden></label>
+        <label class="btn">Open .zip<input type="file" id="inZip" accept=".zip,application/zip" hidden></label>
+        <button type="button" id="exampleBtn">Try an example</button>
+      </div>
+    </div>
+    <input type="text" id="fileFilter" placeholder="Filter files…" aria-label="Filter files" style="margin-top:12px" hidden>
+    <button type="button" class="small" id="feNew" style="min-height:44px;margin:6px 0">+ New file</button>
+    <div class="files" id="fileList"></div>
+<!-- v6.48.0: new tools listed under Features; full regression. v6.47.0: policy as a web page. v6.46.0: SHA-256 checksum of any file. v6.45.0: preview errors name your file and line; Copy errors. v6.44.0: Save certificate (.pem). v6.43.0: Suggest a preset from my code. v6.42.0: Save all icon sizes (.zip). v6.41.0: Full backup (.zip) with files. v6.40.0: New file button; Undo after files are replaced. v6.39.0: tap a file name to view or edit it -->
+
+<dialog id="fedit" aria-labelledby="feName">
+  <strong id="feName" style="overflow-wrap:anywhere"></strong>
+  <div id="feBody" style="margin-top:8px"></div>
+  <div class="row"><button type="button" id="feClose">Close</button><button type="button" id="feSave">Save</button></div>
+</dialog>
+
+    <div id="secretBar" role="status" hidden><div id="secretTxt"></div><button type="button" class="small" id="secretDrop">Leave them out</button></div>
+    <details id="sizeBox" hidden style="margin-top:8px"><summary style="min-height:44px;display:flex;align-items:center;cursor:pointer">What makes the app big</summary><div id="sizeBody" style="line-height:1.5;overflow-wrap:anywhere"></div></details>
+    <div id="devBar" role="status" hidden style="margin-top:8px;padding:10px 12px;border:1px solid var(--accent);border-radius:12px"><div id="devTxt" style="margin-bottom:6px;line-height:1.45"></div><button type="button" class="small" id="devDrop" style="min-height:44px">Leave node_modules out</button></div>
+    <div class="summary"><span id="fileSum" aria-live="polite">No files yet</span><span><button class="small" id="zipBtn" title="Download your current files as one ZIP">Save files (.zip)</button> <button class="small" id="shrinkBtn" title="Makes big PNG and JPG pictures smaller (only above 200 KB). File names stay the same, so no link breaks. You can undo it.">Shrink images</button> <button class="small" id="webpBtn" title="Turns big PNG and JPG pictures (above 200 KB) into much smaller WebP files and updates the links in your pages. Icons are left alone. You can undo it.">Convert to WebP</button> <button class="small" id="clearBtn">Clear</button></span></div>
+    <label class="check" style="margin-top:8px"><input type="checkbox" id="remember" checked> Remember my files in this browser</label>
+    <div class="oh" id="remHint" style="margin-top:0"></div>
+    <label class="f" style="margin-top:12px"><span>Start page (opens when the app launches)</span>
+      <select id="entry"><option value="">— add an .html file —</option></select></label>
+    <details>
+      <summary>Or paste code</summary>
+      <label class="f" style="margin-top:8px"><span>Language</span><select id="pasteLang"><option value="html">HTML page</option><option value="css">CSS (on a sample page)</option><option value="md">Markdown</option><option value="js">JavaScript (shows console output)</option><option value="ts">TypeScript (needs the compiler)</option><option value="txt">Plain text</option></select></label>
+      <textarea id="paste" aria-label="Paste your code" placeholder="<!doctype html>&#10;<html>...your whole page with inline CSS and JS...</html>"></textarea>
+      <div class="row" style="margin-top:8px"><button class="small" id="pasteBtn">Use as index.html</button></div>
+    </details>
+    <details id="langBox"><summary>Languages: Markdown, TypeScript, JSX<span id="langTick" class="ok" hidden> ✓</span></summary><ul>
+      <li><b>Markdown (.md):</b> turned into a web page automatically. Headings, nested lists, task lists, tables, code blocks, quotes, links and images work. Reference-style links and images work, HTML comments are hidden, footnotes work, and ==highlight== and bare www. links are supported. Links to other .md files point to the matching page. Built in, works offline.</li>
+      <li><b>TypeScript and JSX (.ts, .tsx, .jsx, .mts):</b> turned into JavaScript (.mts becomes .mjs) when you preview or build. Types are not checked. Load the compiler once; this device remembers it. Imports like <code>./util</code> are pointed at the converted .js file. Use type="module" for files with import or export, and load React yourself for JSX.</li>
+      <li><b>Python, Java, C++ and other languages</b> are not supported by this tool.</li></ul>
+      <div class="row" style="align-items:center"><label class="btn small">Load typescript.js<input type="file" id="langFile" accept=".js" hidden></label><button class="small" id="langNet">Download compiler</button><button class="small" id="langClear" hidden>Forget compiler</button><span class="hint" id="langStat" role="status" aria-live="polite">Compiler not loaded.</span></div>
+      <div class="hint">typescript.js is the file typescript/lib/typescript.js from the npm package "typescript". Loading it from a file works offline.</div></details>
+  </section>
+
+  <div class="side">
+    <section>
+      <h2><span class="n">2</span>App details</h2>
+      <div class="row" style="margin-bottom:12px"><select id="projSel" style="flex:1 1 180px;width:auto;min-width:0" aria-label="Saved projects"></select><button class="small" id="projNew" title="Start fresh settings (name, package, icon). Your files stay in the list: use Clear to remove them.">New app</button><button class="small" id="projDup" title="Make a copy of this project's settings (name, package ID, icon, options) under a new package ID, so you can build a second version. Your files stay in the list.">Copy app</button><button class="small danger" id="projDel" title="Remove this project's saved settings from the list. Your signing key is kept.">Remove</button><button type="button" class="small" id="projFull" style="min-height:44px">Full backup (.zip)</button> <button class="small" id="projBackup" title="Save the settings of all projects (names, package IDs, icons) to a file. Your code files are not included: use Save files (.zip). The signing key is separate.">Backup</button><label class="btn small">Restore<input type="file" id="projRestore" accept=".json,.zip" hidden></label></div>
+      <label class="f"><span>Project notes (only for you)</span><textarea id="projNote" rows="2" maxlength="500" style="width:100%;box-sizing:border-box" placeholder="What changed, what to do next"></textarea></label>
+      <label class="f"><span>App name</span><input type="text" id="appName" value="My Web App" maxlength="50" autocomplete="off"><div class="hint" id="nameLen" role="status" hidden></div></label>
+      <label class="f"><span>Package ID</span><input type="text" id="pkg" value="com.example.mywebapp" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" inputmode="url">
+        <div class="hint">Unique ID, like com.yourname.appname. Keep it the same for updates.</div>
+        <div class="hint" id="pkgTest" style="color:var(--warn);display:none">⚠ "com.example" is for testing only. Use your own ID before you publish to Google Play or the Store.
+          <div class="pfx"><input type="text" id="pkgPrefix" placeholder="com.yourname" aria-label="Your package prefix, like com.yourname" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="60"><button type="button" class="small" id="pkgPrefixBtn" title="Replace com.example with your own prefix. It is remembered for new apps.">Use my prefix</button></div><div class="pfxm" id="pkgPrefixMsg" role="status"></div></div>
+        <div class="hint" id="pkgErr" role="alert" style="color:var(--err);display:none">Use letters, digits and underscores in at least two parts separated by dots, like com.yourname.appname. Words such as "new" or "class" are not allowed. Use 150 characters or fewer.</div>
+        <div class="hint" id="pkgChanged" style="color:var(--warn);display:none" role="status"></div>
+        <div class="hint" id="pkgAdj" style="color:var(--accent);display:none" role="status"></div></label>
+      <div class="grid2">
+        <label class="f"><span>Version name</span><input type="text" id="verName" value="0.0.1" maxlength="30" autocomplete="off"></label>
+        <label class="f"><span>Version code</span><input type="number" id="verCode" value="1" autocomplete="off" min="1" max="2100000000" step="1" inputmode="numeric" aria-describedby="verCodeRange"><div class="hint" id="verCodeRange" role="alert" style="color:var(--err);display:none">Version code must be a whole number from 1 to 2,100,000,000.</div></label>
+      </div>
+      <div class="row" style="gap:8px;margin:-4px 0 8px;flex-wrap:wrap"><button type="button" class="small" id="verBump" style="min-height:44px">Raise version name</button><button type="button" class="small" id="pkgCopy" style="min-height:44px">Copy package ID</button><span class="hint" id="verMsg" role="status"></span></div>
+      <div class="hint" style="margin:-4px 0 12px">Name is what people see. Code is a whole number that must go up with every update. It rises by itself after each build.</div>
+      <div class="f" id="orientBox"><span id="orientLbl">Screen orientation</span>
+        <select id="orient" aria-label="Screen orientation" hidden aria-hidden="true" tabindex="-1">
+          <option value="-1">Follow device (rotate freely)</option>
+          <option value="1">Portrait</option>
+          <option value="0">Landscape</option>
+          <option value="6">Landscape (either side)</option>
+          <option value="7">Portrait (either side)</option>
+        </select>
+        <div class="seg" role="radiogroup" aria-labelledby="orientLbl">
+          <label><input type="radio" name="orientSeg" value="auto" checked><i class="ph ph-a" aria-hidden="true"></i><b>Auto</b><small>Rotates</small></label>
+          <label><input type="radio" name="orientSeg" value="p"><i class="ph ph-p" aria-hidden="true"></i><b>Portrait</b><small>Upright</small></label>
+          <label><input type="radio" name="orientSeg" value="l"><i class="ph ph-l" aria-hidden="true"></i><b>Landscape</b><small>Sideways</small></label>
+        </div>
+        <label class="flip" id="flipRow" hidden><input type="checkbox" id="orientFlip"> <span id="flipTxt">Also allow it turned the other way round</span></label>
+        <div class="hint" id="orientHint"></div></div>
+      <div class="f swatch-row"><span id="bgLbl">Background colour (Google Play project and APK loading screen)</span>
+        <div class="colrow"><input type="color" id="bgColor" value="#ffffff" aria-labelledby="bgLbl"><code class="hex" id="bgHex">#FFFFFF</code>
+          <span class="presets" role="group" aria-label="Quick background colours"><button type="button" data-bg="#ffffff" style="--c:#ffffff" aria-label="White background" title="White"></button><button type="button" data-bg="#121212" style="--c:#121212" aria-label="Dark background" title="Dark"></button><button type="button" data-bg="#000000" style="--c:#000000" aria-label="Black background" title="Black"></button><button type="button" class="small" id="bgFromIcon" title="Use the colour of the icon">Match icon</button></span></div>
+        <div class="hint">Used by the Play Store project: shown while the app loads and behind the status bar.</div><div class="hint" id="bgWarn" style="color:var(--warn)" role="status" hidden></div></div>
+      <div class="f" id="barBox"><label style="display:flex;gap:10px;align-items:center;min-height:44px"><input type="checkbox" id="barOn" style="width:22px;height:22px;flex:none"> <span>Colour the status and navigation bars (APK)</span></label>
+        <div class="row" style="gap:16px;flex-wrap:wrap"><label style="display:flex;gap:8px;align-items:center;min-height:44px">Status bar <input type="color" id="statusColor" value="#1e3a8a"></label><label style="display:flex;gap:8px;align-items:center;min-height:44px">Navigation bar <input type="color" id="navColor" value="#000000"></label></div>
+        <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:6px"><button type="button" class="small" id="barPage" style="min-height:44px" title="Take the colour your start page declares (theme-color, or the body background) for both bars">Use page colour</button><button type="button" class="small" id="barSame" style="min-height:44px" title="Give the navigation bar the same colour as the status bar">Same for both</button></div>
+        <div class="hint" id="barMsg" role="status" hidden></div>
+        <div class="hint">For the .apk only. The .aab and Play project are not changed. No effect with Fullscreen on.</div></div>
+      <div class="optgrp" role="group" aria-label="App options"><div class="optttl">Options</div>
+      <div class="ocat" id="presetBox" role="group" aria-label="Quick presets"><h3>Quick presets</h3>
+        <div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="small" data-preset="game" style="min-height:44px">Game</button><button type="button" class="small" data-preset="reader" style="min-height:44px">Reader</button><button type="button" class="small" data-preset="kiosk" style="min-height:44px">Kiosk</button><button type="button" class="small" data-preset="offline" style="min-height:44px">Offline tool</button><button type="button" class="small" data-preset="media" style="min-height:44px">Video &amp; media</button><button type="button" class="small" data-preset="shop" style="min-height:44px">Shop or forms</button><button type="button" class="small" data-preset="quiz" style="min-height:44px">Quiz or exam</button><button type="button" class="small" data-preset="draw" style="min-height:44px">Drawing</button><button type="button" class="small" id="presetOff" style="min-height:44px">All off</button><button type="button" class="small" id="mySave">Save as my preset</button><button type="button" class="small" id="myUse">Use my preset</button><button type="button" class="small" id="presetUndo" style="min-height:44px" hidden>Undo preset</button></div>
+        <button type="button" class="small" id="presetPick" style="min-height:44px;margin-top:8px">Suggest a preset from my code</button>
+        <div class="hint" id="presetMsg" role="status" hidden></div>
+        <div id="optConf" role="status" aria-live="polite" style="margin-top:8px" hidden></div>
+        <div class="f" id="setBox" style="margin-top:10px"><label for="setName" style="font-weight:600">My option sets</label>
+          <div class="row" style="gap:8px;flex-wrap:wrap"><input type="text" id="setName" maxlength="30" placeholder="Name this set, like My game" autocomplete="off" style="flex:1 1 160px;min-height:44px"><button type="button" class="small" id="setSave" style="min-height:44px">Save set</button></div>
+          <div id="setList" style="margin-top:6px"></div>
+          <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:6px"><button type="button" class="small" id="setExport" style="min-height:44px">Export options file</button><button type="button" class="small" id="setImportBtn" style="min-height:44px">Import options file</button><input type="file" id="setIn" aria-label="Import settings file" accept=".json,application/json" hidden></div>
+          <button type="button" class="small" id="setUndo" style="min-height:44px;margin-top:6px" hidden>Undo</button>
+          <div class="hint" id="setMsg" role="status" hidden></div>
+          <div class="hint">A set keeps the switches in Options, the screen direction, the bar colours, the background colour, the picture quality and the offline message. Not the app name, ID, version, icon or permissions your code needs. Sets stay in this browser; the file lets you move them to another project or device.</div></div>
+        <div class="hint">One tap sets the Screen, Internet, Files and Page behaviour switches for a kind of app. Device permissions are never changed (they follow your code). You can still change any switch after.</div></div>
+      <div class="f" id="optFindBox" style="margin-top:10px"><input type="search" id="optFind" placeholder="Search options, like zoom or camera" aria-label="Search options" style="width:100%;min-height:44px"><label class="check" style="min-height:44px"><input type="checkbox" id="optOnly"> Show only switched-on options</label><div class="hint" id="optFindMsg" role="status" hidden></div></div>
+      <div class="ocat" role="group" aria-label="Screen"><h3>Screen</h3>
+        <div class="opt"><label><span><b id="fullscreenLbl">Fullscreen</b><span class="oh" id="fullscreenHint">Hides the status bar so your page fills the whole screen.</span></span><input type="checkbox" class="sw" id="fullscreen" role="switch" aria-labelledby="fullscreenLbl" aria-describedby="fullscreenHint fullscreenNote"></label><div class="onote" id="fullscreenNote" hidden></div></div>
+      </div>
+      <div class="ocat" role="group" aria-label="Internet"><h3>Internet</h3>
+        <div class="opt"><label><span><b id="internetLbl">Internet access</b><span class="oh" id="internetHint">Needed for fetch() to websites, online fonts, maps and videos. Turn it off for a fully offline app.</span></span><input type="checkbox" class="sw" id="internet" role="switch" checked aria-labelledby="internetLbl" aria-describedby="internetHint internetNote"></label><div class="onote" id="internetNote" hidden></div></div>
+        <div class="opt"><label><span><b id="cleartextLbl">Allow plain http:// addresses</b><span class="oh" id="clearHint">Off by default, because it is safer: Android then blocks unencrypted traffic. Turn it on only if your code calls addresses that start with http:// (not https://).</span></span><input type="checkbox" class="sw" id="cleartext" role="switch" aria-labelledby="cleartextLbl" aria-describedby="clearHint cleartextNote"></label><div class="onote" id="cleartextNote" hidden></div></div>
+      </div>
+      <div class="ocat perms" role="group" aria-label="Device permissions"><h3>Device permissions</h3>
+        <div class="opt"><label><span><b id="manualPermLbl">Only the permissions I switch on</b><span class="oh" id="manualPermHint">Stops permissions being added just because your code mentions them. A feature that needs a missing permission will not work.</span></span><input type="checkbox" class="sw" id="manualPerm" role="switch" aria-labelledby="manualPermLbl" aria-describedby="manualPermHint"></label></div>
+        <div class="opt"><label><span><b id="vibrateLbl">Allow vibration</b><span class="oh" id="vibrateHint">Turned on by itself when your code calls navigator.vibrate().</span></span><input type="checkbox" class="sw" id="vibrate" role="switch" aria-labelledby="vibrateLbl" aria-describedby="vibrateHint vibrateNote"></label><div class="onote" id="vibrateNote" hidden></div></div>
+        <div class="opt"><label><span><b id="cameraLbl">Allow camera</b><span class="oh" id="cameraHint">For getUserMedia(), QR scanners and photo capture. Turned on by itself when your code uses it.</span></span><input type="checkbox" class="sw" id="camera" role="switch" aria-labelledby="cameraLbl" aria-describedby="cameraHint cameraNote"></label><div class="onote" id="cameraNote" hidden></div></div>
+        <div class="opt"><label><span><b id="micLbl">Allow microphone</b><span class="oh" id="micHint">For voice recording and speech input. Turned on by itself when your code uses it.</span></span><input type="checkbox" class="sw" id="mic" role="switch" aria-labelledby="micLbl" aria-describedby="micHint micNote"></label><div class="onote" id="micNote" hidden></div></div>
+        <div class="opt"><label><span><b id="geoLbl">Allow location</b><span class="oh" id="geoHint">For navigator.geolocation (maps, nearby places). Turned on by itself when your code uses it.</span></span><input type="checkbox" class="sw" id="geo" role="switch" aria-labelledby="geoLbl" aria-describedby="geoHint geoNote"></label><div class="onote" id="geoNote" hidden></div></div>
+      </div>
+      <div class="ocat" role="group" aria-label="Files"><h3>Files</h3>
+        <div class="opt"><label><span><b id="optImgLbl">Shrink large images to WebP</b><span class="oh" id="optImgHint">Converts PNG and JPG files over the size picked below and updates their names in your code when you build. Leave it off if your code builds image names from pieces.</span></span><input type="checkbox" class="sw" id="optImg" role="switch" aria-labelledby="optImgLbl" aria-describedby="optImgHint optImgNote"></label><div class="onote" id="optImgNote" hidden></div></div>
+        <div class="opt"><label for="imgMin" style="display:block">Shrink images larger than<select id="imgMin" style="width:100%;min-height:44px"><option value="50000">50 KB (more images)</option><option value="200000" selected>200 KB (normal)</option><option value="1000000">1 MB (only very large)</option></select></label></div>
+        <div class="opt"><label for="imgMax" style="display:block">Largest picture side<select id="imgMax" style="width:100%;min-height:44px"><option value="0" selected>Keep the original size</option><option value="2048">2048 pixels</option><option value="1280">1280 pixels</option></select></label><div class="hint">Scales down only the pictures picked for shrinking. Leave it on original if your code depends on exact pixel sizes, such as sprite sheets.</div></div>
+        <div class="opt"><label for="imgQ" style="display:block">WebP picture quality<select id="imgQ" style="width:100%;min-height:44px"><option value="0.7">Smallest app</option><option value="0.85" selected>Balanced</option><option value="0.95">Best picture</option></select></label></div>
+      </div>
+      <div class="ocat" role="group" aria-label="Page behaviour"><h3>Page behaviour</h3>
+        <div class="opt"><label><span><b id="keepAwakeLbl">Keep screen awake</b><span class="oh" id="keepAwakeHint">The screen stays on while the app is open (for timers, readers, dashboards, games). APK only. Needs a recent Android System WebView; on an old one it does nothing.</span></span><input type="checkbox" class="sw" id="keepAwake" role="switch" aria-labelledby="keepAwakeLbl" aria-describedby="keepAwakeHint"></label></div>
+        <div class="opt"><label for="awakeMins" style="display:block">Let the screen sleep after no touch for<select id="awakeMins" style="width:100%;min-height:44px"><option value="0" selected>Never (always awake)</option><option value="5">5 minutes</option><option value="15">15 minutes</option><option value="30">30 minutes</option></select></label><div class="hint">Used with Keep screen awake. A touch starts the time again. Your code can also call h2aKeepAwake(false), for example when a timer ends.</div></div>
+        <div class="opt"><label><span><b id="lockZoomLbl">Lock page zoom</b><span class="oh" id="lockZoomHint">Stops pinch-to-zoom so the page cannot be zoomed by accident (good for games and app-like pages). People who need big text cannot zoom either, so leave it off for reading pages. APK only.</span></span><input type="checkbox" class="sw" id="lockZoom" role="switch" aria-labelledby="lockZoomLbl" aria-describedby="lockZoomHint"></label></div>
+        <div class="opt"><label><span><b id="noSelectLbl">No text selection</b><span class="oh" id="noSelectHint">Text cannot be selected (add class="h2a-select" to anything people should be able to copy) and the long-press menu (copy, share, search) does not appear, so the page feels like an app. Text boxes still work. APK only.</span></span><input type="checkbox" class="sw" id="noSelect" role="switch" aria-labelledby="noSelectLbl" aria-describedby="noSelectHint"></label></div>
+        <div class="opt"><label><span><b id="noBounceLbl">No pull-to-refresh bounce</b><span class="oh" id="noBounceHint">Dragging past the top or bottom of the page does not bounce, glow or reload it. Good for games, drawing and full-screen layouts. APK only.</span></span><input type="checkbox" class="sw" id="noBounce" role="switch" aria-labelledby="noBounceLbl" aria-describedby="noBounceHint"></label></div>
+        <div class="opt"><label><span><b id="hideScrollLbl">Hide scrollbars</b><span class="oh" id="hideScrollHint">Removes the scroll bars, so pages look cleaner. Scrolling still works. Add class="h2a-scrollbar" to a box that should keep its bar. APK only.</span></span><input type="checkbox" class="sw" id="hideScroll" role="switch" aria-labelledby="hideScrollLbl" aria-describedby="hideScrollHint"></label></div>
+        <div class="opt"><label><span><b id="fastTapLbl">Fast taps</b><span class="oh" id="fastTapHint">Removes the double-tap-to-zoom wait, so buttons react at once. Pinch zoom still works unless Lock page zoom is on. APK only.</span></span><input type="checkbox" class="sw" id="fastTap" role="switch" aria-labelledby="fastTapLbl" aria-describedby="fastTapHint"></label></div>
+        <div class="opt"><label><span><b id="noTapFlashLbl">No tap flash</b><span class="oh" id="noTapFlashHint">Removes the grey or blue flash that Android draws over a button or link when it is tapped. APK only.</span></span><input type="checkbox" class="sw" id="noTapFlash" role="switch" aria-labelledby="noTapFlashLbl" aria-describedby="noTapFlashHint"></label></div>
+        <div class="opt"><label><span><b id="noImgDragLbl">Protect images</b><span class="oh" id="noImgDragHint">Images cannot be dragged, and the long-press menu to save or share an image does not appear. Add class="h2a-saveable" to a picture people should be able to save. APK only.</span></span><input type="checkbox" class="sw" id="noImgDrag" role="switch" aria-labelledby="noImgDragLbl" aria-describedby="noImgDragHint"></label></div>
+        <div class="opt"><label><span><b id="smoothScrollLbl">Smooth scrolling</b><span class="oh" id="smoothScrollHint">Jumping to a part of the page, such as from a menu link, glides there. Off for people who ask their phone for less motion. APK only.</span></span><input type="checkbox" class="sw" id="smoothScroll" role="switch" aria-labelledby="smoothScrollLbl" aria-describedby="smoothScrollHint"></label></div>
+        <div class="opt"><label><span><b id="fixTextLbl">Fixed text size</b><span class="oh" id="fixTextHint">Stops Android from making your text bigger or smaller when the phone's font size is changed, so your layout does not break. APK only.</span></span><input type="checkbox" class="sw" id="fixText" role="switch" aria-labelledby="fixTextLbl" aria-describedby="fixTextHint"></label></div>
+        <div class="opt"><label><span><b id="noCopyLbl">Block copy and cut</b><span class="oh" id="noCopyHint">Text in your pages cannot be copied or cut, which suits kiosks, quizzes and paid content. Typing boxes and anything with class="h2a-select" still work. APK only.</span></span><input type="checkbox" class="sw" id="noCopy" role="switch" aria-labelledby="noCopyLbl" aria-describedby="noCopyHint"></label></div>
+        <div class="opt"><label><span><b id="showErrorsLbl">Show errors on screen (testing)</b><span class="oh" id="showErrorsHint">If your code crashes or a file is missing, a red box says why. Use it on test builds and turn it off before publishing. APK only.</span></span><input type="checkbox" class="sw" id="showErrors" role="switch" aria-labelledby="showErrorsLbl" aria-describedby="showErrorsHint"></label></div>
+        <div class="opt"><label><span><b id="keepScrollLbl">Remember scroll place</b><span class="oh" id="keepScrollHint">The app reopens each page where the person left it.</span></span><input type="checkbox" id="keepScroll"></label></div>
+        <div class="opt"><label><span><b id="calmMotionLbl">Reduce animations</b><span class="oh" id="calmMotionHint">Makes animations and transitions finish at once. Saves battery on cheap phones and helps people who feel sick from motion. Spinners and games that rely on animation will look still. APK only.</span></span><input type="checkbox" class="sw" id="calmMotion" role="switch" aria-labelledby="calmMotionLbl" aria-describedby="calmMotionHint"></label></div>
+        <div class="opt"><label><span><b id="offlineBarLbl">Show an offline notice</b><span class="oh" id="offlineBarHint">A thin bar at the top says "You are offline" while the phone has no connection, and goes away by itself when it is back. APK only.</span></span><input type="checkbox" class="sw" id="offlineBar" role="switch" aria-labelledby="offlineBarLbl" aria-describedby="offlineBarHint"></label></div>
+        <div class="opt"><label for="offText" style="display:block">Offline notice message<input type="text" id="offText" maxlength="80" placeholder="You are offline" style="width:100%;min-height:44px"></label></div>
+        <div class="opt"><label for="offPos" style="display:block">Offline notice position<select id="offPos" style="width:100%;min-height:44px"><option value="top">Top</option><option value="bottom">Bottom</option></select></label></div>
+        <div class="opt"><label><span><b id="splashLbl">Loading screen</b><span class="oh" id="splashHint">Your code can close it early with window.h2aHideSplash(). Shows the app name on your Background colour while the page loads, then fades out. It always goes away after 5 seconds, even if the page never finishes. APK only.</span></span><input type="checkbox" class="sw" id="splash" role="switch" aria-labelledby="splashLbl" aria-describedby="splashHint"></label></div>
+        <div class="opt"><label for="splashLook" style="display:block">Loading screen style<select id="splashLook" style="width:100%;min-height:44px"><option value="name">App name</option><option value="spin">App name and spinner</option><option value="bar">App name and loading bar</option></select></label></div>
+        <div class="opt"><label for="splashMin" style="display:block">Show the loading screen for at least<select id="splashMin" style="width:100%;min-height:44px"><option value="0">Only while loading</option><option value="1">1 second</option><option value="2">2 seconds</option></select></label></div>
+        
+      </div>
+      </div>
+      <div class="icon-row" style="margin-top:12px">
+        <div class="icPrev">
+          <button type="button" id="iconDrop" aria-label="Choose an icon image. You can also drop one here." title="Click to choose an image, or drop one here"><canvas id="iconCv" width="192" height="192"></canvas></button>
+          <div id="iconName" aria-hidden="true"></div>
+        </div>
+        <div class="icBody">
+          <div class="icHead"><span>App icon</span><span class="chip" id="iconSrc" role="status">From letters</span></div>
+          <div class="row">
+            <label class="btn small">Choose image<input type="file" id="inIcon" accept="image/*" hidden></label>
+            <button class="small" id="iconPage" title="Use the icon declared in your start page">From page</button>
+            <button class="small" id="iconReset" title="Go back to the icon made from your app name">Auto</button>
+            <button type="button" class="small" id="iconSave" style="grid-column:1/-1;min-height:44px" title="Save this icon as a PNG picture, for store listings">Save icon (512 px PNG)</button><button type="button" class="small" id="iconAll" style="min-height:44px">Save all icon sizes (.zip)</button>
+          </div>
+          <div class="row" id="iconAuto">
+            <label class="swatch"><span>Letters</span><input type="text" id="iconText" maxlength="8" autocomplete="off" placeholder="auto" aria-label="Icon letters or emoji (1 or 2 characters)" title="1 or 2 letters or an emoji for the auto icon. Empty = first letters of the app name" autocapitalize="none" autocorrect="off" spellcheck="false"></label><label class="swatch"><span>Colour</span><input type="color" id="iconColor" value="#3ddc84" aria-label="Icon colour" title="Icon colour"><code class="hex" id="icHex">#3DDC84</code></label>
+          </div>
+          <div class="row" id="iconShapes" role="group" aria-label="How the icon looks on different Android phones" style="display:flex;grid-template-columns:none;gap:8px;align-items:center;flex-wrap:nowrap;justify-content:flex-start"><span class="hint" style="margin:0;white-space:nowrap">On Android:</span><canvas width="56" height="56" data-shape="50%" aria-label="Round icon" style="width:46px;height:46px;flex:none;border-radius:50%"></canvas><canvas width="56" height="56" data-shape="30%" aria-label="Rounded square icon" style="width:46px;height:46px;flex:none;border-radius:30%"></canvas><canvas width="56" height="56" data-shape="12%" aria-label="Square icon with small corners" style="width:46px;height:46px;flex:none;border-radius:12%"></canvas></div>
+          <div class="hint" id="iconTip">Drop an image on the icon. A square one, 512 x 512 or larger, looks best.</div>
+          <div class="hint" id="iconHint" role="status" style="color:var(--warn)" hidden></div>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <h2><span class="n">3</span>Signing key</h2>
+      <div class="keybox" id="keyBox">
+        <span class="chip" id="keyChip" role="status">No key yet</span>
+        <div id="keyInfo" class="msg">No key yet. One will be made the first time you build.</div>
+        <div id="keyDetails" hidden>
+          <div class="kv"><b>Name</b><code id="keyName"></code></div>
+          <div class="kv"><b>Made on</b><code id="keyDate"></code></div>
+          <div class="kv"><b>Fingerprint</b><code id="keyFp"></code></div>
+          <div class="kv"><b>Valid until</b><code id="keyUntil"></code></div>
+        </div>
+      </div>
+      <div class="row">
+        <button class="small" id="keyExport" disabled title="Make or import a key first">Export key</button>
+        <label class="btn small">Import key<input type="file" id="keyImport" accept=".json" hidden></label>
+        <label class="btn small" title="Pick your saved key file to confirm it matches the key in this browser. Nothing is changed.">Check backup<input type="file" id="keyVerifyIn" accept=".json" hidden></label>
+        <button class="small" id="keyCopy" hidden title="Copy the full SHA-256 fingerprint">Copy fingerprint</button>
+        <button class="small" id="keyCopy1" hidden title="Copy the SHA-1 fingerprint. Firebase, Google Sign-In and Google Maps keys ask for it.">Copy SHA-1</button><button type="button" class="small" id="keyPem" style="min-height:44px" title="The public certificate only. It holds no private key.">Save certificate (.pem)</button>
+        <button class="small danger" id="keyNew" title="Replaces the current key. Apps signed with the old key can no longer be updated.">New key</button>
+        <button class="small" id="keyPrev" hidden title="Switch back to the key you had before the last New key or Import">Restore previous key</button>
+      </div>
+      <label class="btn small" style="min-height:44px">Check an APK against my key<input type="file" id="apkCheck" accept=".apk" hidden></label><div class="hint" id="apkCheckMsg" role="status" hidden></div><label style="display:block;margin-top:8px;min-height:44px">Get the SHA-256 checksum of any file <input type="file" id="sumIn" style="max-width:100%"></label><div class="hint" id="sumOut" role="status" hidden style="overflow-wrap:anywhere;user-select:all"></div>
+      <div class="hint" id="keyHint">Android only installs an update if it's signed with the same key. Export the key and keep it safe.</div>
+    </section>
+  </div>
+
+  <section class="build">
+    <h2><span class="n">4</span>Build</h2>
+    <div role="group" aria-label="Also include in Everything (.zip)" style="display:flex;flex-wrap:wrap;gap:4px 14px;margin:8px 0"><span style="width:100%">Everything (.zip) holds the Android APK plus:</span><label style="display:flex;align-items:center;gap:6px;min-height:44px"><input type="checkbox" id="all_exeBtn" checked>Windows</label><label style="display:flex;align-items:center;gap:6px;min-height:44px"><input type="checkbox" id="all_linuxBtn" checked>Linux</label><label style="display:flex;align-items:center;gap:6px;min-height:44px"><input type="checkbox" id="all_macBtn" checked>Mac app</label><label style="display:flex;align-items:center;gap:6px;min-height:44px"><input type="checkbox" id="all_dmgBtn">Mac .dmg</label><label style="display:flex;align-items:center;gap:6px;min-height:44px"><input type="checkbox" id="all_iosPwa" checked>iOS web app</label></div>
+    <div class="row"><button class="primary" id="buildBtn" title="Shortcut: Ctrl+Enter">Build APK</button><button id="allBtn" title="Makes the Android APK, the Windows .exe and the Windows .zip one after another. Your browser may ask to allow several downloads.">Build all</button><button id="allZipBtn" title="Builds the Android APK, the Windows .exe, the Linux app, the Mac app and the iOS web app, then gives you all of them in ONE .zip file with a short read-me. Takes a few seconds.">Everything (.zip)</button><button id="pvBtn">Preview</button><button id="checkBtn" title="Look for missing files, wrong letter case, broken paths and features an APK cannot run">Check files</button><button id="fixBtn" title="Rename files whose names break links or Windows, correct file names written in the wrong letter case, add a missing viewport tag, and remove target=_blank links">Fix problems</button><button id="dmgQuick" type="button" title="Mac disk image (.dmg): open it on a Mac and drag the app onto Applications. Not signed by Apple.">Mac .dmg</button><span id="ready" class="hint" role="status" aria-live="polite"></span><span id="warnBadge" class="hint" style="color:var(--warn);align-self:center" hidden></span></div>
+    <label class="check" style="margin-top:8px"><input type="checkbox" id="autoDl"> Download the APK as soon as it is built (skip the pop-up)</label>
+    <p class="hint" id="tgHint" role="status" style="margin:10px 0 0">Add your files in step 1 to turn on the buttons below.</p>
+    <div class="targets">
+      <div class="tg"><strong>iOS</strong><div class="row"><button id="iosPwa" title="Installable web app for iPhone and iPad. Extract the .zip, upload it to an HTTPS host, then Add to Home Screen in Safari.">iOS web app (.zip)</button><button id="iosKit" title="Native SwiftUI wrapper project files for Xcode (needs a Mac)">Xcode kit (.zip)</button></div>
+        <ul class="tgnote"><li><b>iOS web app:</b> put the ZIP on any HTTPS host, then Add to Home Screen in Safari. No Mac needed.</li><li><b>Xcode kit:</b> a ready project. Use it on a Mac, or with no Mac let GitHub build it and upload to TestFlight (README-TESTFLIGHT.txt inside).</li></ul></div>
+      <div class="tg"><strong>Windows</strong><div class="row"><button id="exeBtn" class="primary" title="Windows 10/11 x64 app: one .exe file. Double-click it and your app opens in its own window. No extracting, no installing.">Windows app (.exe)</button><button id="exeZipBtn" class="out" title="Only for sending the app to other people. Windows asks you to Extract All before it can be opened. To just run your app, use the .exe button on the left instead.">Share as .zip (extract first)</button></div>
+        <ul class="tgnote"><li><b>Windows app (.exe):</b> one file that works like any Windows program. Double-click it, no Extract All needed. It opens your app in its own window. Windows may show a SmartScreen warning for new files (More info &gt; Run anyway).</li><li><b>.zip:</b> only for sharing. Windows shows <i>Extract All</i> for any .zip, so use the .exe button to run the app yourself.</li></ul></div>
+      <div class="tg"><strong>Linux and Mac</strong><div class="row"><button id="linuxBtn" class="out" title="Linux app (.tar.gz): extract it and run ./run.sh, or ./install.sh to add it to your application menu. Opens your app in its own window.">Linux app (.tar.gz)</button><button id="macBtn" class="out" title="Mac app (.zip) with a ready .app inside. Works on Intel and Apple Silicon. Opens your app in its own window.">Mac app (.app in .zip)</button><button id="dmgBtn" class="out" title="Mac disk image (.dmg): open it on a Mac and drag the app onto Applications. Not signed by Apple.">Mac disk image (.dmg)</button><label class="btn small" id="dmgChkL" title="Pick or drop a .dmg made by this page to check it again (structure, checksum, app, launcher) and see its SHA-256.">Check a .dmg<input type="file" id="dmgChk" accept=".dmg" hidden></label></div><div class="row" style="margin-top:8px;align-items:flex-end"><label class="f" style="flex:1 1 120px"><span>Window width (px)</span><input type="number" id="winW" min="320" max="7680" step="10" placeholder="Default" inputmode="numeric" title="Starting width of the Mac and Linux app window, in pixels (320 to 7680). Both boxes must be filled; otherwise the browser picks the size. After the first start the browser remembers the size you drag it to."></label><label class="f" style="flex:1 1 120px"><span>Window height (px)</span><input type="number" id="winH" min="240" max="4320" step="10" placeholder="Default" inputmode="numeric" title="Starting height, in pixels (240 to 4320). Fill both boxes."></label></div><small style="display:block;margin-top:4px;color:var(--muted);font-size:12px;line-height:1.4">Optional, Mac and Linux: fill both boxes (320 to 7680), or leave both empty for the default size.</small><div class="row" id="winPre" role="group" aria-label="Window size presets" style="gap:8px;flex-wrap:wrap;margin:8px 0"><button type="button" class="small" data-w="420" data-h="800" style="min-height:44px">Phone</button><button type="button" class="small" data-w="820" data-h="1000" style="min-height:44px">Tablet</button><button type="button" class="small" data-w="1280" data-h="800" style="min-height:44px">Desktop</button><button type="button" class="small" data-w="" data-h="" style="min-height:44px">Default</button></div><div class="hint" id="winWarn" role="status" style="color:var(--warn)" hidden></div><label class="f" style="margin-top:8px"><span>Mac app category (optional)</span><select id="macCat" title="Written into the Mac app's Info.plist (LSApplicationCategoryType). Finder uses it for the Category view and Launchpad folders. Leave on Not set to write nothing."><option value="">Not set</option><option value="productivity">Productivity</option><option value="utilities">Utilities</option><option value="education">Education</option><option value="games">Games</option><option value="developer-tools">Developer tools</option><option value="business">Business</option><option value="graphics-design">Design</option><option value="lifestyle">Lifestyle</option><option value="entertainment">Entertainment</option><option value="finance">Finance</option><option value="healthcare-fitness">Health &amp; fitness</option><option value="music">Music</option><option value="news">News</option><option value="photography">Photography</option><option value="social-networking">Social networking</option><option value="sports">Sports</option><option value="travel">Travel</option><option value="weather">Weather</option><option value="reference">Reference</option><option value="video">Video</option></select></label><label class="f" style="margin-top:8px"><span>Copyright line for the Mac app (optional)</span><input type="text" id="macCopy" value="" maxlength="120" placeholder="e.g. Copyright 2026 Your Name" autocomplete="off" title="Shown in the app's Get Info window (NSHumanReadableCopyright). Leave empty to write nothing."></label><label class="f" style="margin-top:8px"><span>Mac icon style</span><select id="macIcon" title="Mac icons are normally a rounded tile with a small margin. Automatic does that when your picture fills a whole square with a solid background, and leaves pictures that already have their own see-through shape alone. It applies to the app icon and the disk icon of the Mac .dmg and Mac .zip."><option value="auto">Automatic</option><option value="tile">Rounded Mac tile</option><option value="flat">As it is (no tile)</option></select><small style="display:block;margin-top:4px;color:var(--muted);font-size:12px;line-height:1.4">Automatic rounds square pictures and leaves see-through ones alone.</small></label><label class="f" style="margin-top:8px"><span>Disk picture colour for the .dmg</span><select id="dmgTheme" title="The picture behind the icons when the disk opens. Slate and Blue are mid-tone and stay readable in both light and dark mode. Light is best on Macs set to light mode, Dark on Macs set to dark mode, because Finder picks the icon-name colour from the Mac's own setting."><option value="slate">Slate</option><option value="blue">Blue</option><option value="light">Light</option><option value="dark">Dark</option></select><small style="display:block;margin-top:4px;color:var(--muted);font-size:12px;line-height:1.4">Slate and Blue read well on any Mac. Light is for Macs in light mode, Dark for Macs in dark mode.</small></label><label class="f" style="margin-top:8px"><span>Disk name for the .dmg (optional)</span><input type="text" id="dmgVol" value="" maxlength="50" placeholder="Same as the app name" autocomplete="off" title="The name the disk shows in Finder when it is opened. Leave empty to use the app name."></label>
+        <ul class="tgnote"><li><b>Linux:</b> extract the archive, then <code>./run.sh</code>. Run <code>./install.sh</code> to add it to your application menu. Opens in its own Chrome, Chromium, Edge or Brave window; without one it opens your default browser.</li><li><b>Mac:</b> open the .zip, drag the .app to Applications, then right-click &gt; Open the first time (it is not signed). On macOS 15 or later, press Done, then open System Settings &gt; Privacy &amp; Security and press <b>Open Anyway</b>. Needs Chrome, Edge or Brave for its own window.</li></ul></div>
+      <div class="tg"><strong>Stores</strong><div class="row"><button id="playBtn" class="out" title="Project folder for Android Studio or GitHub that builds a Google Play ready .aab (targets Android 16, API 36). Extract the .zip first.">Google Play project (.zip)</button><button type="button" id="playChkBtn" class="out" title="Checks your app against what the Google Play project needs. Nothing is built or saved.">Check Play project</button><button id="aabBtn" class="out" title="For uploading to Google Play only. A phone cannot open or install an .aab (it says problem parsing the package): to install on a phone use Build APK. Experimental: makes a signed .aab in your browser. Check it with bundletool validate before you upload it to Google Play">Make .aab (not installable)</button><button id="msixBtn" class="out" title="Windows 10/11 x64 .msix package to upload to Microsoft Partner Center. Unsigned: the Store signs it for you.">Microsoft Store (.msix)</button><button id="storePv" class="out" title="See how your Google Play, App Store and Microsoft Store pages will look, with every text field ready to copy">Preview store pages</button><button type="button" id="allStoreBtn" class="out" disabled title="Makes the Play project, .aab, .msix and Store assets and saves them in one ZIP">Make all store files</button><button id="storeBtn" title="Icons for the three stores, ready-to-paste texts for each store, a finished privacy policy and a checklist">Store assets (.zip)</button><label class="btn small out" id="shotLbl" title="Pick your own app screenshots. They are resized to the exact sizes Google Play, the App Store and the Microsoft Store ask for, all on this device.">Fit my screenshots<input type="file" id="shotIn" accept="image/png,image/jpeg,image/webp" multiple hidden></label></div><div class="stx" id="playRep" role="status" hidden style="margin-top:8px;font-size:13px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere"></div><div class="stx stNote" id="stNote" role="status" aria-live="polite" hidden></div><div class="stx" id="stCheck" aria-label="Store check"></div><div class="stx stwho"><label class="f"><span>Your name or company</span><input type="text" id="stDev" maxlength="80" placeholder="Used in the store texts and privacy policy" autocomplete="name"></label><label class="f"><span>Contact email</span><input type="text" id="stMail" maxlength="80" placeholder="you@example.com" inputmode="email" autocapitalize="none" autocomplete="email"></label></div>
+        <ul class="tgnote"><li><b>.aab files cannot be installed on a phone.</b> Opening one shows “problem parsing the package”. To install and test your app, use <b>Build APK</b>.</li><li><b>Google Play:</b> use the Play Store project. It builds the .aab Google wants and can upload it to Play Console for you. The .aab here is experimental.</li><li><b>Microsoft Store:</b> the .msix is unsigned on purpose. Microsoft signs it after you upload it.</li><li><b>Store assets:</b> icons, a checklist and a privacy-policy template.</li></ul></div>
+    </div>
+    <div id="winHelp" role="region" aria-labelledby="winHelpH" hidden>
+      <div class="row" style="align-items:center"><strong id="winHelpH">If Windows says “These files can't be opened” or “potentially harmful”</strong><span style="flex:1"></span><button class="small" type="button" id="winHelpHide">Hide</button></div>
+      <p class="bigstep">This is normal. Windows marks every downloaded file as “from the internet”. Unblock it once and it opens (only do this for files you built or trust).</p>
+      <ol><li>Press <b>Close</b> on the message.</li><li>Right-click <b id="winHelpFile"></b> and choose <b>Properties</b>.</li><li>At the bottom of the <b>General</b> tab, tick <b>Unblock</b>, then press <b>OK</b>.</li><li id="winHelpLast"></li></ol>
+      <p><b>Easiest:</b><br><button class="primary" type="button" id="winHelpCmdDl" style="margin:6px 0;min-height:44px">Download Unblock helper (.cmd)</button><br>Put it in the same folder as the file, double-click it (choose Run if asked). It unblocks the app and opens it.</p>
+      <p>Or paste this into PowerShell (it finds your Downloads folder; change the file name if you renamed it):</p>
+      <div class="row" style="align-items:center"><code id="winHelpCmd"></code><button class="small" type="button" id="winHelpCopy">Copy command</button></div>
+      <details id="signBox" style="margin:10px 0"><summary><b>Remove the warnings for good: sign the .exe</b></summary>
+        <ol><li>Get a code-signing option: <b>Microsoft Artifact Signing</b> (about USD 10/month, check current price and who is eligible), or a certificate from a company such as DigiCert or Sectigo.</li><li>Finish the identity check they ask for, and create a certificate profile.</li><li>On your Windows PC, install the Windows SDK (it has <code>signtool</code>) and your signing tool, then sign the downloaded file. Example for Artifact Signing (fill metadata.json with your Endpoint, CodeSigningAccountName and CertificateProfileName):</li></ol>
+        <div class="row" style="align-items:center"><code id="signCmd"></code><button class="small" type="button" id="signCopy">Copy command</button></div>
+        <p><button class="small" type="button" id="signMeta">Download metadata.json template</button> Fill in your three values, then save it next to the .exe.</p>
+        <p class="hint">Check it: right-click the .exe &gt; Properties &gt; Digital Signatures. Sign again after every rebuild. SmartScreen may still warn briefly until the file builds reputation. The Microsoft Store (.msix) button avoids signing: Microsoft signs it for you. Signing cannot be done inside the browser.</p></details>
+      <p class="hint">No Unblock box, or still blocked? <button class="small" type="button" data-guide="faq">More fixes</button></p></div>
+    <details id="msBox" style="margin-top:12px"><summary>Microsoft Store details (copy these from Partner Center)</summary>
+      <label class="f" style="margin-top:8px"><span>Package/Identity/Name</span><input type="text" id="msName" maxlength="50" autocapitalize="none" autocorrect="off" placeholder="12345YourName.MyWebApp" autocomplete="off" spellcheck="false"></label>
+      <label class="f"><span>Package/Identity/Publisher</span><input type="text" id="msPub" autocapitalize="none" autocorrect="off" placeholder="CN=XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX" autocomplete="off" spellcheck="false"></label>
+      <label class="f"><span>Publisher display name</span><input type="text" id="msPubName" maxlength="100" placeholder="Your name or company" autocomplete="off"></label>
+      <div class="hint">In Partner Center: reserve your app name, then open Product management &gt; Product identity. Leave these empty to make a test package with placeholder values (the Store will reject it).</div></details>
+    <details class="help"><summary>Help: publishing and each platform</summary>
+      <details><summary>Publishing to Google Play and the App Store: read this first</summary><ul>
+      <li><b>Google Play:</b> an .apk made in a browser can never be "published" or verified by Google, so Play Protect shows an unknown-developer warning on every sideloaded copy. For a real Play Store listing use <b>Play Store project (.zip)</b>: it targets Android 16 (API 36) and builds the .aab that Play requires. Open README-PLAY.txt inside it (free cloud build on GitHub, or Android Studio). The .apk button is for sideloading and testing.</li>
+      <li><b>An .aab is not an app you can install.</b> It is a package you upload to Google Play, which then makes the installable apps for each phone. Android shows “There was a problem while parsing the package” if you open one. Use the .apk to install on your phone.</li><li><b>Experimental .aab:</b> "Make .aab (test)" builds a signed bundle right in your browser. Google has not checked it yet, so run <code>bundletool validate</code> on it first. The Play Store project route is the reliable one.</li>
+      <li><b>App Store without a Mac:</b> the Xcode kit now includes a GitHub workflow that builds on a free cloud Mac and uploads to TestFlight. Follow README-TESTFLIGHT.txt inside the kit (paid Apple Developer Program and an App Store Connect API key needed).</li><li><b>App Store:</b> a browser cannot make a signed .ipa. Use the Xcode kit on a Mac with the paid Apple Developer Program, or the cloud build above. Apple can reject apps that are only a website in a wrapper, so add real app features.</li>
+      <li>Both stores need a privacy policy link, privacy answers, screenshots and a store description. “Store assets” gives you the icons, a checklist and a privacy-policy template to start from.</li></ul></details>
+      <details><summary>Microsoft Store: what to know</summary><ul>
+      <li>Makes one .msix for Windows 10 and 11 (x64). It holds your app as a packaged desktop app that opens in its own Edge or Chrome window. Works offline.</li>
+      <li>The package is <b>not signed</b>, on purpose: when you upload it to Partner Center, Microsoft signs it. It will not install on your own PC until it is signed with a certificate you trust.</li>
+      <li>Version comes from <b>Version name</b> (1.2 becomes 1.2.0.0). Every upload must have a higher version than the last. The last number is always 0, as the Store requires.</li>
+      <li>The app asks for the <code>runFullTrust</code> capability. Partner Center will ask you to explain it: say it is a packaged desktop app that opens your web content in an app window.</li>
+      <li>Microsoft can reject apps that are only a website in a wrapper, so add real app features. You also need a privacy policy link and screenshots. The “Store assets” ZIP has a 300 x 300 Store icon and a checklist.</li></ul></details>
+      <details><summary>Windows .exe: what to know</summary><ul>
+      <li>Makes one 64-bit .exe for Windows 10 and 11. Double-click it: the app opens in its own window using Microsoft Edge (already on Windows) or Google Chrome. Works offline.</li>
+      <li><b>Browser download warning</b> (“…isn't commonly downloaded. Make sure you trust … before you open it”): this is normal for any new .exe. Edge and Chrome warn about files few people have downloaded yet, and every .exe you build here is new. Nothing is wrong with the file. In Edge: open Downloads, hover the file, click <b>…</b> &gt; <b>Keep</b> &gt; <b>Show more</b> &gt; <b>Keep anyway</b>. In Chrome: click <b>Keep</b> (or <b>Download unverified file</b>).</li>
+      <li><b>“These files can't be opened”</b> (“Your Internet security settings prevented…”) or <b>“Windows found that this file is potentially harmful”</b>: right-click the downloaded file &gt; <b>Properties</b> &gt; tick <b>Unblock</b> &gt; <b>OK</b>. For a .zip, unblock it <i>before</i> you extract it.</li>
+      <li><b>Other browsers and older Windows:</b> the app needs Edge or Chrome. For Brave, Vivaldi, Opera or Chromium, set the Windows variable <code>H2A_BROWSER</code> to that browser's .exe (the READ ME in the .zip has the command). Windows 7 and 8.1 are not tested: install Chrome 109 there. Windows on ARM runs the app through x64 emulation.</li><li>The .exe is not code-signed, so when you open it Windows SmartScreen may say “Windows protected your PC”. Click <b>More info</b>, then <b>Run anyway</b>.</li>
+      <li><b>Microsoft Store route (no warnings):</b> make the .msix with the Microsoft Store button, fill in the Store details from Partner Center (needs a developer account), and upload it. Microsoft signs it and users install it from the Store with no SmartScreen or “internet security” message.</li><li><b>Code signing:</b> buy a code-signing certificate (Azure Trusted Signing or a CA such as DigiCert or Sectigo), then sign the downloaded .exe with <code>signtool sign /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 /a App.exe</code>. SmartScreen still warns until the file gains reputation; an EV certificate gets trusted fastest. This cannot be done in the browser.</li><li>No app can turn these warnings off from inside the file. They go away only when the .exe is signed with a code-signing certificate and has built up download reputation, or when you ship through the Microsoft Store (use the .msix button: the Store signs it for you and users see no warning).</li>
+      <li>First run unpacks your files to <code>%LOCALAPPDATA%\&lt;package id&gt;</code>. App data (localStorage, IndexedDB) is kept there. To uninstall, delete the .exe and that folder.</li>
+      <li>The .exe shows your app icon in File Explorer and on the taskbar shortcut. Right-click &gt; Properties &gt; Details shows your app name, version and publisher. The publisher comes from <b>Publisher display name</b> under Microsoft Store; if that is empty, your app name is used.</li>
+      <li>After each build the log shows the file's SHA-256. Your users can run <code>Get-FileHash</code> in PowerShell to check they got the same file.</li>
+      <li><b>Windows .zip (for sharing)</b> puts the same .exe in a .zip with a <i>READ ME FIRST.txt</i>: how to open the app, what the Windows warnings mean and how to get past them, the SHA-256 to check the file, and how to uninstall. Use it when you send the app to other people or put it on your website.</li>
+      <li>The app window and its taskbar button show your page's favicon and &lt;title&gt;. Pages that have none get your app icon and app name in the Windows build (your own files are not changed).</li>
+      <li>Not supported: a standalone installer. For that, use Electron or Tauri.</li></ul></details>
+      <details><summary>iOS: what each option needs</summary><ul>
+      <li><b>iOS web app:</b> upload the ZIP contents to any HTTPS static host (GitHub Pages, Netlify, Cloudflare Pages). Open the site in Safari, tap Share, then Add to Home Screen. It runs fullscreen and works offline after the first visit. No Mac or Apple account needed.</li>
+      <li><b>Xcode kit:</b> a native wrapper (SwiftUI + WKWebView) with your files inside. Needs a Mac with Xcode. A free Apple ID installs on your own iPhone for 7 days at a time; TestFlight and the App Store need the paid Apple Developer Program.</li>
+      <li>A browser cannot make a ready-to-install .ipa, because Apple requires its own signing.</li></ul></details>
+    </details>
+    <div id="pv" hidden style="margin-top:12px">
+      <div class="row" style="margin-bottom:8px;align-items:center"><select id="pvSize" style="width:auto" aria-label="Device size"><option value="360">Phone 360 x 740</option><option value="320">Small phone 320 x 568</option><option value="412">Large phone 412 x 892</option><option value="390">Tall phone 390 x 844</option><option value="673">Foldable, open 673 x 841</option><option value="768">Tablet 768 x 1024</option><option value="100%">Full width</option></select><button class="small" id="pvReload" type="button" title="Start the app again from its first page">Restart</button><button class="small" id="pvRot" type="button">Turn sideways</button><button class="small" id="pvFull" type="button" title="Fill the whole screen so a sideways phone or a tablet is easier to read">Full screen</button><label class="pvOff" for="pvOffline"><input type="checkbox" id="pvOffline"> Test offline</label>
+<label class="check" style="min-height:44px"><input type="checkbox" id="pvOpts" checked> Show my app options</label><button class="small" id="pvClose">Close preview</button></div>
+      <p class="hint" id="pvNote" role="status" aria-live="polite"></p><div class="hint" id="pvIssues" role="status" style="white-space:pre-line;color:var(--err)" hidden></div><button type="button" class="small" id="pvCopyErr" hidden style="min-height:44px">Copy errors</button>
+      <p class="hint" style="margin:0 0 10px">Saved data is temporary here, and IndexedDB is blocked (it works in the built app). Links between pages work.</p>
+      <div id="pvWrap" style="overflow:hidden"><div id="pvBox" data-k="phone" data-r="0"><iframe id="pvFrame" title="App preview" sandbox="allow-scripts allow-forms allow-modals" style="border:0;display:block;background:#fff;width:360px;height:740px"></iframe></div></div>
+    </div>
+    <div class="row" style="margin-top:10px;align-items:center"><strong style="font-size:13px">Self-test</strong><button type="button" class="small" id="allCheckBtn" style="min-height:44px">Check everything</button><button class="small" id="testBtn" title="Builds and verifies a tiny APK in memory. Your files and key are not touched.">Run self-test</button><span id="testRes" class="hint" role="status" aria-live="polite">Checks that the builder itself works. Your files and key are not touched.</span></div>
+    <div class="log" id="testOut" hidden></div>
+    <div id="progWrap" hidden><div class="prog" id="prog" role="progressbar" aria-label="Build progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="progBar"></i></div><div class="progTxt" id="progTxt"></div></div>
+    <div class="row" id="bcRow" hidden style="margin-top:8px;align-items:center"><button type="button" class="small" id="bcCancel" hidden>Cancel build</button><button type="button" class="small primary" id="bcRetry" hidden>Try again</button><span id="bcStatus" class="hint" role="status" aria-live="polite"></span></div>
+    <div class="result" id="result"><a id="dl" href="#">Download APK</a><span id="resInfo"></span><button id="shareBtn" hidden>Share</button><button id="reopenDone" type="button" hidden>Details &amp; install steps</button>
+      <div id="resKeyWarn" role="alert" hidden style="flex-basis:100%;margin-top:2px;padding:9px 11px;border:1px solid var(--warn);border-radius:10px;font-size:13px;line-height:1.45;color:var(--text)"><strong>⚠ Back up your signing key before you share this app.</strong> Phones only accept an update signed with the same key, and this one exists only in this browser. If browser data is cleared, you can never update this app.<div style="margin-top:8px"><button class="small primary" id="resKeyBtn">Save key file (.json)</button></div></div>
+      <div id="resStale" role="status" hidden style="flex-basis:100%;padding:9px 11px;border:1px solid var(--warn);border-radius:10px;font-size:13px;line-height:1.45;color:var(--text)">⚠ You changed something after this build. Press Build APK again to include it.</div></div>
+    <details id="hist" style="margin-top:10px"><summary>Build history <span id="histN" class="hint"></span></summary>
+      <div id="histList" class="hint" style="margin-top:6px"></div>
+      <div class="row" style="margin-top:6px"><button class="small" id="histClear">Clear history</button></div>
+    </details>
+    <div class="logbar"><strong>Log</strong><span class="sp"></span><button class="small" id="logCopy">Copy log</button><button class="small" id="logSave">Save log</button><button class="small" id="logClear">Clear log</button></div>
+    <div class="log" id="log" role="log" tabindex="0" aria-live="polite" aria-label="Build log">Build output appears here.</div>
+        <details>
+      <summary>How to install, and what works</summary>
+      <ul>
+        <li>Copy the .apk to your phone and open it. Android will ask you to allow installs from that app (Files or Chrome) the first time.</li>
+        <li>Works on Android 7.0 and newer.</li>
+        <li><b>“App not published in Play Store” / “unknown developer” warning:</b> this is Play Protect, not an error in your APK. Tap <b>More details</b>, then <b>Install anyway</b>. If there is no such button: Play Store &gt; profile icon &gt; Play Protect &gt; Settings, turn off “Scan apps with Play Protect”, install, then turn it back on. Or install from a PC with <code>adb install app.apk</code>. <b>Coming Android rule:</b> from January 2027 Google starts rolling out developer checks worldwide, in stages. When they reach downloaded APKs on your phone, an app from an unregistered developer needs Settings &gt; System &gt; Developer options &gt; allow apps from unverified developers (restart and 24-hour wait), or <code>adb install app.apk</code> from a PC.</li>
+        <li>To remove the warning for everyone, publish through Google Play with the <b>Play Store project (.zip)</b> button.</li>
+        <li>Your files run from inside the app, offline. JavaScript, localStorage, IndexedDB, cookies and logins, fetch() of local files, alert/confirm/prompt, &lt;input type=file&gt; (with the camera), downloads and saving files (they go to the Downloads folder), camera, microphone and location, links to phone, email and websites, and the back button (goes back in page history) all work. Pages open from a private https:// address inside the app.</li>
+        <li>Camera, microphone and location work only when you switch them on in App options.</li>
+        <li>To publish an update, raise the version code and build with the same package ID and key.</li>
+      </ul>
+    </details>
+  </section>
+</main>
+<div hidden id="setProxy"><button type="button" id="textSizeBtn"></button><button type="button" id="motionBtn"></button><button type="button" id="persistBtn"></button></div>
+
+<div id="fab" role="region" aria-label="Scroll the page" hidden>
+<button type="button" id="fabUp" aria-label="Scroll to top" title="Scroll to top (Home)" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 15l7-7 7 7"/></svg></button>
+<button type="button" id="fabDown" aria-label="Scroll to bottom" title="Scroll to bottom (End)" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></button>
+</div>
+
+<div class="dock" id="dock" hidden><span id="dockTxt" aria-live="polite"></span><button class="primary" id="dockBuild" type="button">Build APK</button></div>
+
+<dialog id="doneDlg" aria-labelledby="doneTitle" aria-describedby="doneSub">
+  <div class="dn-hero">
+    <button type="button" class="dn-x" id="doneX" aria-label="Close">✕</button>
+    <div class="dn-badge"><img id="doneIco" alt="" hidden><span class="tick" aria-hidden="true">✓</span></div>
+    <h3 id="doneTitle">Your APK is ready</h3>
+    <p id="doneSub"></p>
+  </div>
+  <div class="dn-body">
+    <div class="dn-file"><div class="fi" aria-hidden="true">APK</div><div class="fn"><b id="doneName"></b><small id="doneMeta"></small></div></div>
+    <div class="dn-chips" id="doneChips"></div>
+    <div class="dn-act">
+      <button type="button" class="primary big" id="doneDl">Download APK</button>
+      <label style="display:flex;gap:8px;align-items:center;min-height:44px"><input type="checkbox" id="apkAutoSave"> Save the APK automatically after each build</label>
+      <button type="button" id="doneShare" hidden>Share</button>
+      <button type="button" id="doneSummary">Copy build summary</button>
+      <button type="button" id="doneReport" style="min-height:44px">Save build report (.json)</button>
+    </div>
+    <div class="dn-tip"><b>Put it on your phone</b><ol style="margin:6px 0 0;padding-left:20px;text-align:left"><li>Download the APK (or send it to the phone).</li><li>Open the file and allow <b>Install unknown apps</b> if asked.</li><li>If Android warns about an unknown developer, tap <b>More details</b>, then <b>Install anyway</b>.</li></ol><p style="margin:6px 0 0">From 2027 Android is adding developer checks. If your phone refuses the app, see the guide.</p></div>
+    <details class="dn-code" id="doneFix"><summary>Phone says “App not installed”?</summary><div id="doneFixBody" style="text-align:left;font-size:14px;line-height:1.45"></div></details>
+    <details class="dn-code" id="doneCodeBox">
+      <summary>For developers: SDK code (optional)</summary>
+      <button type="button" class="small" id="doneSdk">Copy all SDK code</button>
+      <div class="dn-bar"><div class="dn-tabs" id="doneTabs" role="tablist" aria-label="SDK files"></div></div>
+      <div class="dn-pre"><button type="button" class="small" id="doneCopyOne">Copy file</button><pre id="doneCode" tabindex="0"></pre></div>
+    </details>
+    <div class="dn-key" id="doneKey" role="alert" hidden><strong>Back up your signing key before you share this app.</strong> Phones only accept an update signed with the same key.<br><button type="button" class="small primary" id="doneKeyBtn">Save key file (.json)</button></div>
+  </div>
+</dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<dialog id="guideDlg" aria-labelledby="gTitle">
+<div class="gwrap">
+<nav class="gnav" aria-label="Guide sections"><div class="gnavh"><strong id="gTitle">Guide</strong><button class="small" id="gClose" type="button" aria-label="Close guide">Close</button></div>
+<div class="gtabs" role="tablist">
+<button type="button" role="tab" data-g="over" aria-selected="true">Choose a route</button>
+<button type="button" role="tab" data-g="play">Google Play</button>
+<button type="button" role="tab" data-g="apple">App Store</button>
+<button type="button" role="tab" data-g="ms">Microsoft Store</button>
+<button type="button" role="tab" data-g="mac">Mac signing</button>
+<button type="button" role="tab" data-g="pol">Privacy &amp; security policy</button>
+<button type="button" role="tab" data-g="sec">Keep it secure</button>
+<button type="button" role="tab" data-g="chk">Checklist</button>
+<button type="button" role="tab" data-g="faq">Fixes &amp; questions</button></div></nav>
+<div class="gbody" tabindex="0" role="region" aria-label="Guide text">
+<article id="g-over"><h2>Choose a route</h2><p>Pick by who needs to install your app. You can use several routes from the same files.</p>
+<div class="gcards"><div><h3>Friends, testers, your own phone</h3><p>Build the <b>.apk</b> and send the file. Android shows an "unknown developer" warning once. Tap <b>More details</b>, then <b>Install anyway</b>. <b>Coming Android rule:</b> from January 2027 Google starts rolling out developer checks worldwide, in stages. When they reach downloaded APKs on your phone, an app from an unregistered developer needs Settings &gt; System &gt; Developer options &gt; allow apps from unverified developers (restart and 24-hour wait), or <code>adb install app.apk</code> from a PC.</p></div>
+<div><h3>Everyone on Android</h3><p>Use <b>Google Play project (.zip)</b>. Google Play needs an .aab bundle and a developer account. See the Google Play tab.</p></div>
+<div><h3>iPhone and iPad</h3><p>Easiest: <b>iOS web app (.zip)</b> on any HTTPS host, then Add to Home Screen. For the App Store, use the <b>Xcode kit</b> on a Mac.</p></div>
+<div><h3>Windows</h3><p>Share the <b>Windows .zip</b> directly, or upload the <b>.msix</b> to the Microsoft Store, which signs it for you.</p></div></div>
+<p class="gnote">Every store needs a privacy policy link and screenshots. The Privacy &amp; security policy tab makes a starting text you can host.</p></article>
+<article id="g-play" hidden><h2>Publish on Google Play</h2><ol class="gsteps">
+<li><b>Make a developer account</b> at play.google.com/console. There is a one-time registration fee, and Google may ask you to verify your identity.</li>
+<li><b>Build the project:</b> press <b>Google Play project (.zip)</b> here. Open <code>README-PLAY.txt</code> inside it. It explains a free cloud build on GitHub, or building in Android Studio. Either gives you a signed <b>.aab</b>.</li>
+<li><b>Keep your upload key safe.</b> Back up the key from step 3 on this page. Without it you cannot update the app.</li>
+<li><b>Create the app</b> in Play Console: name, default language, free or paid, and the declarations Google asks for.</li>
+<li><b>Fill in the store listing:</b> press <b>Store assets</b>, open <code>1-GOOGLE-PLAY-paste.txt</code> and paste each block into the field with the same name (descriptions, Data safety answers, release notes). Upload <code>play-icon-512.png</code>, <code>play-feature-graphic-1024x500.png</code> and your phone screenshots.</li>
+<li><b>Complete the policy forms:</b> privacy policy URL, the Data safety form, content rating, target audience, and ads declaration. Your answers must match what the app really does.</li>
+<li><b>Test first.</b> Release to internal or closed testing before production. If your personal developer account was created after 13 November 2023, Google keeps Production locked until a <b>closed test</b> has at least <b>12 testers</b> opted in for <b>14 days in a row</b>; then you press Apply for production access. Organisation accounts do not need this. Start the closed test as early as you can.</li>
+<li><b>Upload the .aab</b> to a release, review, and send for review. Later updates need a higher <b>Version code</b>, which this tool raises after every build.</li></ol>
+<p class="gnote">Rules change often. Play Console shows what is required for your account today.</p></article>
+<article id="g-apple" hidden><h2>Publish on the App Store</h2>
+<p>A browser cannot make a signed .ipa. There are two ways to reach iPhone users.</p>
+<h3>Option A: web app, no Mac, no fee</h3><ol class="gsteps"><li>Press <b>iOS web app (.zip)</b>.</li><li>Upload the contents to an HTTPS static host such as GitHub Pages, Netlify or Cloudflare Pages.</li><li>Open the site in Safari, tap Share, then <b>Add to Home Screen</b>. It runs fullscreen and works offline after the first visit.</li></ol>
+<h3>Option B: App Store listing</h3><ol class="gsteps"><li>Join the <b>Apple Developer Program</b> (paid, yearly). You need a Mac with Xcode.</li><li>Press <b>Xcode kit (.zip)</b>, open the project in Xcode, set your Team and bundle identifier, and run it on a device.</li><li>Create the app record in App Store Connect. Press <b>Store assets</b> and paste from <code>2-APP-STORE-paste.txt</code> (name, subtitle, description, keywords, App Privacy answer, review notes). Add screenshots and a privacy policy URL.</li><li>Archive in Xcode, upload to App Store Connect, test with TestFlight, then submit for review.</li></ol>
+<p class="gnote">Apple can reject apps that are only a website in a wrapper. Add real app features such as offline use, saved data or device features.</p></article>
+<article id="g-ms" hidden><h2>Publish on the Microsoft Store</h2><ol class="gsteps">
+<li>Register a developer account in <b>Partner Center</b>.</li>
+<li>Reserve your app name. Then open <b>Product management &gt; Product identity</b> and copy the three values (Name, Publisher, Publisher display name) into <b>Microsoft Store details</b> in the Build section.</li>
+<li>Press <b>Microsoft Store (.msix)</b>. The package is unsigned on purpose, because Microsoft signs it after you upload.</li>
+<li>In Partner Center, create a submission and upload the .msix. Press <b>Store assets</b> and paste from <code>3-MICROSOFT-STORE-paste.txt</code> (description, search terms, certification notes). Add screenshots, a privacy policy URL and the age rating.</li>
+<li>When asked about the <code>runFullTrust</code> capability, explain that it is a packaged desktop app that opens your web content in an app window.</li>
+<li>For each update, raise <b>Version name</b>. Every upload must be higher than the last.</li></ol>
+<p class="gnote">Sharing outside the Store? Use <b>Windows .zip (for sharing)</b>. Windows may show a SmartScreen warning for new files. That is normal for unsigned apps.</p></article>
+<article id="g-mac" hidden><h2>Sign and notarize the Mac app (optional)</h2>
+<p>Without this, the first start asks the person to right-click &gt; Open (or press <b>Open Anyway</b> on macOS 15 or later). With it, the app opens with a double-click. You need a Mac, Xcode command line tools (<code>xcode-select --install</code>) and a paid <b>Apple Developer Program</b> membership. A browser cannot sign for you, so these steps run in Terminal.</p>
+<ol class="gsteps">
+<li>In your Apple Developer account, create a <b>Developer ID Application</b> certificate and install it in Keychain Access. Note your Team ID.</li>
+<li>Copy the <code>.app</code> out of the .dmg or .zip into a folder, for example your Desktop. Do not change any file inside it after signing.</li>
+<li>Sign it: <code>codesign --force --deep --options runtime --timestamp --sign "Developer ID Application: Your Name (TEAMID)" "My App.app"</code></li>
+<li>Make a zip for Apple: <code>ditto -c -k --keepParent "My App.app" MyApp.zip</code></li>
+<li>Save your login once: <code>xcrun notarytool store-credentials "notary" --apple-id you@example.com --team-id TEAMID</code> (it asks for an app-specific password made at appleid.apple.com).</li>
+<li>Send it and wait: <code>xcrun notarytool submit MyApp.zip --keychain-profile "notary" --wait</code>. The answer must say <b>Accepted</b>. If it says Invalid, run <code>xcrun notarytool log SUBMISSION-ID --keychain-profile "notary"</code> to see why.</li>
+<li>Attach the result to the app: <code>xcrun stapler staple "My App.app"</code></li>
+<li>Check it: <code>spctl -a -vv "My App.app"</code> should say <b>accepted</b> and <b>Notarized Developer ID</b>.</li>
+<li>Pack it for sharing: put the app and an Applications shortcut in a folder, run <code>hdiutil create -volname "My App" -srcfolder folder -ov -format UDZO MyApp.dmg</code>, then sign the .dmg with the same <code>codesign</code> line, and notarize and staple it like steps 5 to 7.</li></ol>
+<p class="gnote">This was written from Apple's documented steps and could not be run on a real Mac here. Apple changes its tools from time to time, so if a command is refused, check Apple's notarization page. Keep your certificate and password private. The .dmg this page makes is not signed, which is why it is kept simple to open with Open Anyway.</p></article>
+<article id="g-pol" hidden><h2>Privacy &amp; security policy</h2><p>Stores and many laws expect a public policy page. Fill in the form to get a starting text. Host it on a web page and link to it from the store.</p>
+<div class="gform"><label class="f"><span>App name</span><input type="text" id="gpApp" maxlength="60"></label>
+<label class="f"><span>Your name or company</span><input type="text" id="gpDev" maxlength="80" autocomplete="organization" placeholder="Your name or company"></label>
+<label class="f"><span>Contact email</span><input type="text" id="gpMail" maxlength="80" autocomplete="email" placeholder="you@example.com" inputmode="email" autocapitalize="none"></label>
+<label class="f"><span>Document</span><select id="gpType"><option value="priv">Privacy policy</option><option value="sec">Security policy (how to report problems)</option></select></label></div>
+<fieldset class="gopts" id="gpOpts"><legend>What does your app do? (privacy policy)</legend>
+<label class="check"><input type="checkbox" data-o="pi"> Asks for names, email or other personal details</label>
+<label class="check"><input type="checkbox" data-o="acct"> Has accounts or sign-in</label>
+<label class="check"><input type="checkbox" data-o="an"> Uses analytics or crash reports</label>
+<label class="check"><input type="checkbox" data-o="ads"> Shows ads</label>
+<label class="check"><input type="checkbox" data-o="loc"> Uses location</label>
+<label class="check"><input type="checkbox" data-o="cam"> Uses camera, microphone or photos</label>
+<label class="check"><input type="checkbox" data-o="pay"> Takes payments</label>
+<label class="check"><input type="checkbox" data-o="kids"> Made for children</label></fieldset>
+<button type="button" class="small" id="gpMatch" style="min-height:44px">Tick what my app uses</button><div class="hint" id="gpMatchMsg" role="status" hidden></div>
+<textarea id="gpOut" readonly aria-label="Generated policy" rows="14"></textarea>
+<div class="row"><button class="primary small" id="gpCopy" type="button">Copy text</button><button class="small" id="gpSave" type="button">Download .txt</button><button type="button" class="small" id="gpPage" style="min-height:44px">Download web page (.html)</button></div>
+<p class="gnote">This is a template, not legal advice. Laws such as GDPR, CCPA and COPPA may apply to you. Check every line against what your app really does, and have a lawyer review it if you collect personal data.</p></article>
+<article id="g-sec" hidden><h2>Keep it secure</h2>
+<h3>How this tool treats your files</h3><ul><li>Your files, icon and signing key stay in this browser. Nothing is uploaded and there is no account.</li><li>"Remember my files" saves them in this browser only. Clear them with <b>Clear</b>, or clear site data in your browser.</li><li>On a shared computer, turn off Remember, export your key, and clear site data when you finish.</li></ul>
+<h3>Protect your signing key</h3><ul><li>Export it and store the file somewhere safe, such as a password manager or encrypted drive. Use a passphrase when asked.</li><li>Never email it or put it in a public repository. Anyone with it can publish updates that look like yours.</li><li>If you lose it, you cannot update the installed app. You would publish a new app with a new package ID.</li></ul>
+<h3>Make your app safer</h3><ul><li>Load everything over <b>https</b>. Avoid plain http addresses.</li><li>Never put passwords, private API keys or tokens in your HTML or JavaScript. Anyone can unzip an APK and read them.</li><li>Do not use <code>eval()</code> or build HTML from user text with innerHTML. Use textContent, or clean the text first.</li><li>Ask only for the permissions you need. Turn off <b>Internet access</b> for a fully offline app.</li><li>Keep libraries up to date and load them from your own files when you can.</li><li>Check what you ship: press <b>Check files</b> before every build.</li></ul>
+<h3>Check a download</h3><p>After each build the log shows a SHA-256 for the file. People you share it with can compare it to be sure the file was not changed.</p></article>
+<article id="g-chk" hidden><h2>Before you publish</h2><p>Ticks are saved in this browser.</p>
+<div class="gcheck"><h3>For every store</h3>
+<label class="check"><input type="checkbox" data-c="pkg"> Own package ID (not com.example)</label>
+<label class="check"><input type="checkbox" data-c="key"> Signing key exported and stored safely</label>
+<label class="check"><input type="checkbox" data-c="test"> Tried the app on a real device</label>
+<label class="check"><input type="checkbox" data-c="pol"> Privacy policy page is live on the web</label>
+<label class="check"><input type="checkbox" data-c="shot"> Screenshots and icon ready</label>
+<label class="check"><input type="checkbox" data-c="desc"> Store description written</label>
+<label class="check"><input type="checkbox" data-c="real"> App does more than show a website</label>
+<h3>Google Play</h3>
+<label class="check"><input type="checkbox" data-c="gacc"> Developer account verified</label>
+<label class="check"><input type="checkbox" data-c="gaab"> .aab built from the Play project</label>
+<label class="check"><input type="checkbox" data-c="gform"> Data safety, content rating and audience forms done</label>
+<label class="check"><input type="checkbox" data-c="gtest"> Testing track completed</label>
+<h3>App Store</h3>
+<label class="check"><input type="checkbox" data-c="aacc"> Apple Developer Program joined</label>
+<label class="check"><input type="checkbox" data-c="apriv"> App Privacy answers filled in</label>
+<label class="check"><input type="checkbox" data-c="atf"> Tested with TestFlight</label>
+<h3>Microsoft Store</h3>
+<label class="check"><input type="checkbox" data-c="macc"> Partner Center account and app name reserved</label>
+<label class="check"><input type="checkbox" data-c="mid"> Identity values pasted into Store details</label></div>
+<div class="row" style="margin-top:12px"><span class="hint" id="gProg"></span><button class="small" id="gReset" type="button">Clear ticks</button></div></article>
+<article id="g-faq" hidden><h2>Fixes &amp; questions</h2>
+<details><summary>Android says "App not published in Play Store" or "unknown developer"</summary><p>This is Play Protect, not an error. Tap <b>More details</b>, then <b>Install anyway</b>. To remove the warning for everyone, publish through Google Play. <b>Coming Android rule:</b> from January 2027 Google starts rolling out developer checks worldwide, in stages. When they reach downloaded APKs on your phone, an app from an unregistered developer needs Settings &gt; System &gt; Developer options &gt; allow apps from unverified developers (restart and 24-hour wait), or <code>adb install app.apk</code> from a PC.</p></details>
+<details><summary>The update will not install over the old app</summary><p>The new build needs the <b>same package ID</b>, the <b>same signing key</b> and a <b>higher version code</b>. Import your exported key if you are on another browser or computer.</p></details>
+<details><summary>Google Play or the Microsoft Store rejects com.example</summary><p>That ID is for testing only. Set your own, such as com.yourname.appname, in <b>App details</b> and build again. A new ID counts as a new app.</p></details>
+<details><summary>I lost my signing key</summary><p>You cannot update the installed app. Publish a new app with a new package ID, and ask users to move to it. Apps on Google Play are different: Play keeps the real signing key, and if you lose only your upload key you can ask Play Console to reset it (look under App signing). Back up the new key right after the first build.</p></details>
+<details><summary>Images or pages are missing in the app</summary><p>Press <b>Check files</b>, then <b>Fix problems</b>. File names are case sensitive on Android, so Logo.png and logo.png are different files.</p></details>
+<details><summary>Camera, microphone, location or file downloads do not work</summary><p>An APK made in a browser does not support those prompts or &lt;a download&gt; links. For those features, use the Play Store project and add the needed code in Android Studio.</p></details>
+<details><summary>Windows says "These files can't be opened" or "potentially harmful"</summary><p>You may also see "Windows found that this file is potentially harmful. Windows has blocked access to this file" while extracting the .zip. It has the same cause and the same fix. The message adds "Your Internet security settings prevented one or more files from being opened". Windows is blocking a downloaded file. Only unblock files you built or trust.</p><ol><li>Press <b>Close</b>.</li><li>Right-click the downloaded .zip or .exe, choose <b>Properties</b>, tick <b>Unblock</b>, then press <b>OK</b>. For a .zip, do this first and then extract it again.</li><li>No Unblock box? Copy the file to a folder on this PC, such as Desktop, and not a network drive, then try again.</li><li>Still blocked? Open <b>Internet Options</b> from the Start menu, go to <b>Security</b>, press <b>Reset all zones to default level</b>, then <b>OK</b>.</li><li>On a work or school PC the rule may be locked. Ask your IT team.</li></ol></details>
+<details><summary>Windows warns about the .exe</summary><p>New unsigned files trigger SmartScreen. Click <b>More info</b>, then <b>Run anyway</b>. The Microsoft Store route avoids the warning.</p></details>
+<details><summary>Apple rejected my app</summary><p>The most common reason is an app that is only a website. Add features that work offline or use the device, and describe them in your review notes.</p></details></article>
+</div></div></dialog>
+
+<dialog id="spDlg" aria-labelledby="spT" style="max-width:640px"><div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px"><h2 id="spT" style="margin:0;font-size:18px">Store page preview</h2><button type="button" id="spClose">Close</button></div>
+<div class="row" role="tablist" id="spTabs" style="margin-bottom:10px"><button type="button" role="tab" data-s="play" aria-selected="true">Google Play</button><button type="button" role="tab" data-s="apple" aria-selected="false">App Store</button><button type="button" role="tab" data-s="ms" aria-selected="false">Microsoft Store</button></div>
+<div id="spBody" style="max-height:calc(100dvh - 300px);min-height:160px;overflow:auto"></div><p class="hint" style="margin:10px 0 0">A simple preview: the real store pages look a little different. Texts are drafted from your page. Edit any text: your changes go into the ZIP too and are saved in this browser.</p><div class="row" style="margin-top:10px"><button type="button" class="primary" id="spDl">Download Store assets (.zip)</button><button type="button" id="spReset">Undo my edits</button></div></dialog>
+
+<dialog id="pwDlg" aria-labelledby="pwMsg"><form id="pwForm"><p id="pwMsg"></p><input type="password" id="pw1" autocomplete="off" aria-label="Passphrase" placeholder="Passphrase"><input type="password" id="pw2" autocomplete="off" aria-label="Repeat passphrase" placeholder="Repeat passphrase" hidden style="margin-top:8px"><label style="display:flex;align-items:center;gap:8px;min-height:44px"><input type="checkbox" id="pwShow" onchange="document.getElementById('pw1').type=document.getElementById('pw2').type=this.checked?'text':'password'"> Show passphrase</label><div class="hint" id="pwErr" style="color:var(--err)" role="alert"></div><div class="row" style="margin-top:12px;justify-content:flex-end"><button type="button" id="pwCancel">Cancel</button><button class="primary" type="submit">OK</button></div></form></dialog>
+
+  <!-- Universal Cross-Platform Builder Mount (added in modular architecture) -->
+  <div id="universalBuilderRoot" aria-label="Universal Cross-Platform App Builder"></div>
+
+  <!-- Extracted Core Engine & Application Modules (exact deterministic load order) -->
+  <script src="./src/core/bootstrap/early-body.js"></script>
+  <script src="./src/platforms/android/apk-core.js"></script>
+  <script src="./src/platforms/android/dex-payload.js"></script>
+  <script src="./src/features/legacy-app/app-controller.js"></script>
+
+  <!-- Preserved Incremental Feature & UI Enhancement Layers -->
+  <script src="./src/features/enhancements/01-core-controls.js"></script>
+  <script src="./src/features/enhancements/02-platform-and-settings.js"></script>
+  <script src="./src/features/enhancements/03-store-and-builds.js"></script>
+  <script src="./src/features/enhancements/04-mcp-and-agent-kit.js"></script>
+  <script src="./src/features/enhancements/05-studio-and-self-test.js"></script>
+  <script src="./src/features/enhancements/06-quality-and-ui-passes.js"></script>
+
+  <!-- Modular ES6 Universal Builder Architecture -->
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

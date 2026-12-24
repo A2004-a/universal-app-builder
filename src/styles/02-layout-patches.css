@@ -1,0 +1,64 @@
+
+/* === source lines 2239-2254 === */
+body:has(#optImg:not(:checked)) .opt:has(#imgMin){border-left:3px dashed currentColor;padding-left:8px}
+body:has(#optImg:not(:checked)) .opt:has(#imgMin)::after{content:"Used only when Shrink large images is on.";display:block;font-size:.85em}
+body:has(#optImg:not(:checked)) .opt:has(#imgQ){border-left:3px dashed currentColor;padding-left:8px}
+body:has(#optImg:not(:checked)) .opt:has(#imgQ)::after{content:"Used only when Shrink large images is on.";display:block;font-size:.85em}
+body:has(#keepAwake:not(:checked)) .opt:has(#awakeMins){border-left:3px dashed currentColor;padding-left:8px}
+body:has(#keepAwake:not(:checked)) .opt:has(#awakeMins)::after{content:"Used only when Keep screen awake is on.";display:block;font-size:.85em}
+body:has(#offlineBar:not(:checked)) .opt:has(#offText){border-left:3px dashed currentColor;padding-left:8px}
+body:has(#offlineBar:not(:checked)) .opt:has(#offText)::after{content:"Used only when Show an offline notice is on.";display:block;font-size:.85em}
+body:has(#offlineBar:not(:checked)) .opt:has(#offPos){border-left:3px dashed currentColor;padding-left:8px}
+body:has(#offlineBar:not(:checked)) .opt:has(#offPos)::after{content:"Used only when Show an offline notice is on.";display:block;font-size:.85em}
+body:has(#splash:not(:checked)) .opt:has(#splashLook){border-left:3px dashed currentColor;padding-left:8px}
+body:has(#splash:not(:checked)) .opt:has(#splashLook)::after{content:"Used only when Loading screen is on.";display:block;font-size:.85em}
+body:has(#splash:not(:checked)) .opt:has(#splashMin){border-left:3px dashed currentColor;padding-left:8px}
+body:has(#splash:not(:checked)) .opt:has(#splashMin)::after{content:"Used only when Loading screen is on.";display:block;font-size:.85em}
+
+/* === source lines 2255-2258 === */
+body:has(#optImg:not(:checked)) .opt:has(#imgMax){border-left:3px dashed currentColor;padding-left:8px}
+body:has(#optImg:not(:checked)) .opt:has(#imgMax)::after{content:"Used only when Shrink large images is on.";display:block;font-size:.85em}
+
+/* === source lines 2259-2263 === */
+/* v3.9.0: large text on narrow phones: let button words and title chips wrap */
+html body .row:not(#iconAuto)>button,html body section h2 .stat,html body .row>.hint{white-space:normal!important;overflow-wrap:anywhere;min-width:0}
+html body section h2{flex-wrap:wrap}
+
+/* === source lines 2264-2265 === */
+/* v0.0.52: long pop-up messages are a compact card, not a large oval */
+#toast{border-radius:14px;width:max-content;max-width:min(calc(100vw - 24px),420px);font-size:13px;line-height:1.4;padding:10px 14px}
+
+/* === source lines 2266-2266 === */
+#xList{display:none!important}
+
+/* === source lines 2267-2267 === */
+@media (max-width:420px){header{flex-wrap:wrap}}
+
+/* === source lines 2274-2277 === */
+/* run 3 step 5: small phones */
+@media (max-width:420px){.file{flex-wrap:wrap}.file .p{min-width:min(100%,12ch)}.file .st{order:5;flex-basis:100%}}
+@media (max-width:360px){html body header{flex-wrap:nowrap;gap:4px;padding-left:8px;padding-right:8px}html body header .logo,html body header .sp{display:none}html body header .ttl{flex:1 1 auto;min-width:0}html body header h1{font-size:14px;line-height:1.2;white-space:normal}html body header button.small{padding-left:6px;padding-right:6px;font-size:12px;min-width:44px}}
+
+/* === source lines 2323-2331 === */
+#fileList .file .p[role=button]{cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px}
+#fedit{width:min(720px,94vw);border:1px solid #8886;border-radius:12px;padding:12px}
+#fedit::backdrop{background:#0008}
+#fedit textarea{width:100%;box-sizing:border-box;height:55vh;font:13px/1.45 monospace;white-space:pre;background:transparent;color:inherit}
+#fedit img{display:block;max-width:100%;max-height:55vh;margin:auto}
+#fedit .row{display:flex;gap:8px;justify-content:flex-end;margin-top:8px}
+#fedit button{min-height:44px;min-width:88px}
+
+/* === source lines 2941-2954 === */
+#spDlg{max-height:94dvh;overflow:auto}#spTabs{flex-wrap:wrap;gap:6px}#spTabs button{flex:1 1 auto;padding:7px 9px;font-size:13px}#spTabs button[aria-selected=true]{background:var(--accent,#2f6bff);color:var(--accent-ink,#fff);border-color:transparent}.spCard{border:1px solid var(--line);border-radius:14px;padding:14px;background:var(--panel2);margin-bottom:12px}.spTop{display:flex;gap:12px;align-items:center}.spIcon{width:72px;height:72px;border-radius:16px;flex:none;background:var(--line)}.spName{font-weight:700;font-size:18px;line-height:1.2;overflow-wrap:anywhere}.spSub{color:var(--muted);font-size:13px}.spBtn{display:inline-block;margin-top:6px;padding:5px 18px;border-radius:999px;background:#1a73e8;color:#fff;font-weight:700;font-size:13px}.spBtn.a{background:#007aff}.spBtn.m{background:#0067c0;border-radius:4px}.spFeat{width:100%;border-radius:10px;margin-top:12px;display:block}.spDesc{white-space:pre-wrap;font-size:14px;margin-top:10px;overflow-wrap:anywhere}.spF{border-top:1px solid var(--line);padding:8px 0}.spF b{font-size:13px}.spF .n{color:var(--muted);font-size:12px;margin-left:6px}.spF .n.over{color:var(--err);font-weight:700}.spTa{width:100%;min-height:2.2em;resize:vertical;font-size:13px;margin:4px 0 6px}.spF pre{white-space:pre-wrap;margin:4px 0 6px;font:inherit;font-size:13px;overflow-wrap:anywhere}.spWarn{border:1px solid var(--warn);color:var(--warn);border-radius:10px;padding:8px 10px;margin-bottom:10px;font-size:13px}/* v1.4.1 step 2: touch targets and phone layout */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+button,.btn,summary,select,label.check,input[type=checkbox],input[type=color]{touch-action:manipulation}
+#fabUp,#fabDown{width:44px!important;height:44px!important}
+.feat{overscroll-behavior-x:contain;scroll-padding-inline:4px}
+@media (pointer:fine){
+  html button,html .btn{min-height:36px}
+  html button.small,html .btn.small{min-height:36px;padding:6px 12px}
+  header button{min-height:36px;min-width:36px}
+  input[type=checkbox]{width:22px;height:22px}
+  input[type=color]{min-height:36px;min-width:44px}
+  .check{min-height:36px}
+}

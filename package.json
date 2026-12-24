@@ -1,0 +1,37 @@
+{
+  "name": "universal-app-builder",
+  "version": "0.0.1",
+  "description": "Universal Cross-Platform App Builder — modular evolution of HTML to APK supporting Android (APK/AAB), Windows (EXE/MSI/MSIX), macOS (DMG/PKG/APP), Linux (tar.gz/AppImage/DEB/RPM/Flatpak/Snap), iOS (Web App/Xcode Kit/IPA config), and Web/PWA.",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "start": "node scripts/serve.js",
+    "serve": "node scripts/serve.js",
+    "env:check": "node scripts/environment-check.js",
+    "validate": "node scripts/validate-project.js",
+    "build:web": "node scripts/build-all.js --targets=web",
+    "build:all": "node scripts/build-all.js --targets=web,android,windows,macos,linux,ios",
+    "build:packages": "node scripts/build-packages.js",
+    "test": "node --test tests/unit/*.test.js tests/integration/*.test.js tests/regression/*.test.js tests/security/*.test.js tests/e2e/*.test.js tests/platform/*.test.js",
+    "test:unit": "node --test tests/unit/*.test.js",
+    "test:integration": "node --test tests/integration/*.test.js",
+    "test:regression": "node --test tests/regression/*.test.js",
+    "test:security": "node --test tests/security/*.test.js",
+    "test:e2e": "node --test tests/e2e/*.test.js",
+    "test:platform": "node --test tests/platform/*.test.js"
+  },
+  "keywords": [
+    "html-to-apk",
+    "universal-app-builder",
+    "pwa",
+    "android",
+    "aab",
+    "electron",
+    "capacitor",
+    "cross-platform"
+  ],
+  "license": "MIT"
+}

@@ -1,0 +1,17 @@
+{
+  "appId": "com.example.myapp",
+  "productName": "My App",
+  "directories": { "output": "dist/linux" },
+  "files": ["www/**/*", "electron/**/*", "package.json"],
+  "linux": {
+    "category": "Utility",
+    "maintainer": "${APP_MAINTAINER}",
+    "target": [
+      { "target": "AppImage", "arch": ["x64", "arm64"] },
+      { "target": "deb", "arch": ["x64", "arm64"] },
+      { "target": "rpm", "arch": ["x64", "arm64"] },
+      { "target": "flatpak", "arch": ["x64"] },
+      { "target": "snap", "arch": ["x64"] }
+    ]
+  }
+}

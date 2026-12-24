@@ -1,0 +1,403 @@
+/* ==========================================================================
+   Cross-Platform Adaptive Interface Styles
+   Supports: windows (Fluent), macos (Vibrancy/HIG), linux (Adwaita),
+             android (Material You / M3), ios (HIG grouped inset + safe areas)
+   Preserves 100% of existing controls & accessibility across all modes.
+   ========================================================================== */
+
+/* Shared Platform Switcher Bar */
+.uab-plat-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  margin: 0 0 16px;
+  border-radius: 14px;
+  border: 1px solid var(--line, #2a3530);
+  background: var(--panel2, #1c2521);
+}
+
+.uab-plat-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.uab-plat-pill {
+  min-height: 36px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--line, #2a3530);
+  background: transparent;
+  color: var(--text, #e6efe9);
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
+}
+
+.uab-plat-pill:hover {
+  border-color: var(--accent, #3ddc84);
+}
+
+.uab-plat-pill[aria-pressed="true"] {
+  background: linear-gradient(115deg, #1c5fd0, #6540d8);
+  color: #fff;
+  border-color: transparent;
+  box-shadow: 0 3px 10px rgba(28, 95, 208, 0.28);
+}
+
+.uab-plat-hint {
+  font-size: 0.8rem;
+  color: var(--muted, #8fa39a);
+}
+
+/* Platform-specific quick target strip */
+.uab-target-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.uab-target-chip {
+  min-height: 36px;
+  padding: 6px 12px;
+  border-radius: 10px;
+  border: 1px dashed var(--line, #2a3530);
+  background: var(--panel2, #1c2521);
+  color: var(--text, #e6efe9);
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.uab-target-chip:hover {
+  border-style: solid;
+  border-color: #4f7df3;
+}
+
+/* ---------- 1. WINDOWS (Fluent / Win 11 Mica App Shell) ---------- */
+html[data-ui-platform="windows"] body {
+  font-family: "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, sans-serif;
+  background-image: radial-gradient(circle at 12% 0%, rgba(28, 95, 208, 0.14), transparent 38%),
+    radial-gradient(circle at 92% 0%, rgba(124, 58, 237, 0.12), transparent 34%);
+}
+
+html[data-ui-platform="windows"] header {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  min-height: 58px;
+  backdrop-filter: blur(22px) saturate(150%);
+  -webkit-backdrop-filter: blur(22px) saturate(150%);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.16) !important;
+  box-shadow: 0 4px 18px rgba(15, 23, 42, 0.2);
+}
+
+/* Native Windows 11 titlebar window-control cue (decorative, non-interactive) */
+html[data-ui-platform="windows"] header::after {
+  content: "─   □   ✕";
+  display: inline-flex;
+  align-items: center;
+  margin-left: 10px;
+  padding: 4px 10px;
+  border-radius: 6px;
+  font-size: 11px;
+  letter-spacing: 2px;
+  color: rgba(255, 255, 255, 0.72);
+  background: rgba(255, 255, 255, 0.08);
+  pointer-events: none;
+  flex-shrink: 0;
+}
+
+@media (max-width: 720px) {
+  html[data-ui-platform="windows"] header::after {
+    display: none;
+  }
+}
+
+html[data-ui-platform="windows"] main section,
+html[data-ui-platform="windows"] .uab-card {
+  border-radius: 10px;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08), 0 0 0 1px rgba(148, 163, 184, 0.16);
+}
+
+html[data-ui-platform="windows"] main {
+  padding-top: 20px;
+}
+
+html[data-ui-platform="windows"] button,
+html[data-ui-platform="windows"] label.btn,
+html[data-ui-platform="windows"] .uab-btn,
+html[data-ui-platform="windows"] input:not([type="checkbox"]):not([type="radio"]),
+html[data-ui-platform="windows"] select {
+  border-radius: 6px;
+}
+
+html[data-ui-platform="windows"] .uab-plat-pill {
+  border-radius: 6px;
+}
+
+html[data-ui-platform="windows"] ::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+html[data-ui-platform="windows"] ::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.45);
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+
+/* ---------- 2. macOS (Unified Toolbar / Vibrancy App Shell) ---------- */
+html[data-ui-platform="macos"] body {
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", system-ui, sans-serif;
+  letter-spacing: -0.006em;
+  background-image: radial-gradient(circle at 20% 0%, rgba(56, 189, 248, 0.14), transparent 40%),
+    radial-gradient(circle at 85% 4%, rgba(139, 92, 246, 0.16), transparent 36%);
+}
+
+html[data-ui-platform="macos"] header {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  min-height: 60px;
+  backdrop-filter: saturate(190%) blur(26px);
+  -webkit-backdrop-filter: saturate(190%) blur(26px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24), 0 10px 30px rgba(15, 23, 42, 0.24);
+}
+
+/* Native macOS unified-toolbar traffic light cue (decorative, non-interactive) */
+html[data-ui-platform="macos"] header::before {
+  content: "";
+  width: 48px;
+  height: 12px;
+  margin-right: 10px;
+  flex-shrink: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(circle 5.5px at 6px 6px, #ff5f57 98%, transparent 100%),
+    radial-gradient(circle 5.5px at 24px 6px, #febc2e 98%, transparent 100%),
+    radial-gradient(circle 5.5px at 42px 6px, #28c840 98%, transparent 100%);
+}
+
+@media (max-width: 720px) {
+  html[data-ui-platform="macos"] header::before {
+    display: none;
+  }
+}
+
+html[data-ui-platform="macos"] main section,
+html[data-ui-platform="macos"] .uab-card {
+  border-radius: 20px;
+  backdrop-filter: blur(12px);
+  box-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.16), 0 16px 38px -12px rgba(15, 23, 42, 0.28);
+}
+
+html[data-ui-platform="macos"] button,
+html[data-ui-platform="macos"] label.btn,
+html[data-ui-platform="macos"] .uab-btn {
+  border-radius: 999px;
+}
+
+html[data-ui-platform="macos"] .uab-tab {
+  border-radius: 999px;
+}
+
+html[data-ui-platform="macos"] input:not([type="checkbox"]):not([type="radio"]),
+html[data-ui-platform="macos"] select,
+html[data-ui-platform="macos"] textarea {
+  border-radius: 10px;
+}
+
+html[data-ui-platform="macos"] .uab-plat-bar {
+  border-radius: 16px;
+}
+
+/* ---------- 3. LINUX (GNOME / Adwaita) ---------- */
+html[data-ui-platform="linux"] body {
+  font-family: "Cantarell", "Inter", "Ubuntu", "Noto Sans", system-ui, sans-serif;
+}
+
+html[data-ui-platform="linux"] main section,
+html[data-ui-platform="linux"] .uab-card {
+  border-radius: 12px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.14);
+  border-width: 1px;
+}
+
+html[data-ui-platform="linux"] button,
+html[data-ui-platform="linux"] label.btn,
+html[data-ui-platform="linux"] .uab-btn,
+html[data-ui-platform="linux"] .uab-tab {
+  border-radius: 8px;
+}
+
+html[data-ui-platform="linux"] .uab-plat-pill {
+  border-radius: 8px;
+}
+
+html[data-ui-platform="linux"] :focus-visible {
+  outline: 2.5px solid #3584e4 !important;
+  outline-offset: 2px !important;
+}
+
+/* ---------- 4. ANDROID (Material You / M3 Expressive) ---------- */
+html[data-ui-platform="android"] body {
+  font-family: "Roboto", "Google Sans", system-ui, sans-serif;
+  padding-bottom: max(108px, calc(84px + env(safe-area-inset-bottom)));
+}
+
+html[data-ui-platform="android"] header {
+  padding-top: max(12px, env(safe-area-inset-top));
+  padding-left: max(14px, env(safe-area-inset-left));
+  padding-right: max(14px, env(safe-area-inset-right));
+}
+
+html[data-ui-platform="android"] main section,
+html[data-ui-platform="android"] .uab-card {
+  border-radius: 26px;
+}
+
+html[data-ui-platform="android"] button,
+html[data-ui-platform="android"] label.btn,
+html[data-ui-platform="android"] .uab-btn,
+html[data-ui-platform="android"] .uab-tab,
+html[data-ui-platform="android"] .uab-plat-pill,
+html[data-ui-platform="android"] .uab-target-chip {
+  min-height: 48px;
+  border-radius: 999px;
+}
+
+html[data-ui-platform="android"] input:not([type="checkbox"]):not([type="radio"]),
+html[data-ui-platform="android"] select {
+  min-height: 48px;
+  border-radius: 16px;
+}
+
+html[data-ui-platform="android"] .uab-platform {
+  border-radius: 20px;
+  padding: 14px;
+}
+
+/* ---------- 5. iOS (Human Interface / Grouped Inset + Notch Safe Area) ---------- */
+html[data-ui-platform="ios"] body {
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Rounded", system-ui, sans-serif;
+  -webkit-overflow-scrolling: touch;
+  padding-bottom: max(112px, calc(88px + env(safe-area-inset-bottom)));
+}
+
+html[data-ui-platform="ios"] header {
+  padding-top: max(12px, env(safe-area-inset-top));
+  padding-left: max(16px, env(safe-area-inset-left));
+  padding-right: max(16px, env(safe-area-inset-right));
+  backdrop-filter: saturate(180%) blur(22px);
+  -webkit-backdrop-filter: saturate(180%) blur(22px);
+}
+
+html[data-ui-platform="ios"] main section,
+html[data-ui-platform="ios"] .uab-card {
+  border-radius: 22px;
+  box-shadow: 0 2px 14px rgba(15, 23, 42, 0.08);
+}
+
+html[data-ui-platform="ios"] button,
+html[data-ui-platform="ios"] label.btn,
+html[data-ui-platform="ios"] .uab-btn,
+html[data-ui-platform="ios"] .uab-tab,
+html[data-ui-platform="ios"] .uab-plat-pill,
+html[data-ui-platform="ios"] .uab-target-chip {
+  min-height: 44px;
+  border-radius: 14px;
+}
+
+html[data-ui-platform="ios"] input:not([type="checkbox"]):not([type="radio"]),
+html[data-ui-platform="ios"] select {
+  min-height: 44px;
+  font-size: 16px; /* prevents iOS Safari auto-zoom on focus */
+  border-radius: 12px;
+}
+
+html[data-ui-platform="ios"] .uab-platform {
+  border-radius: 16px;
+}
+
+/* Narrow-phone ergonomic stacking & overflow guard across Android, iOS, and small screens */
+@media (max-width: 640px) {
+  html, body {
+    max-width: 100vw !important;
+    overflow-x: hidden !important;
+  }
+  header, main, main section, #main, #tabBar, .uab-card {
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+  }
+  header .ttl, header .ttl h1, header .ttl p {
+    min-width: 0 !important;
+    max-width: 100% !important;
+    overflow-wrap: break-word !important;
+  }
+  main section {
+    overflow-x: hidden !important;
+  }
+  #tabBar {
+    left: 0 !important;
+    right: 0 !important;
+    width: 100% !important;
+    padding-inline: 6px !important;
+  }
+  #tabBar > button {
+    min-width: 0 !important;
+    flex: 1 1 0 !important;
+    font-size: 11px !important;
+    padding-inline: 4px !important;
+  }
+  .uab-plat-bar {
+    padding: 10px;
+  }
+  .uab-plat-pills {
+    width: 100%;
+    overflow-x: auto;
+    flex-wrap: nowrap;
+    padding-bottom: 2px;
+    scrollbar-width: none;
+  }
+  .uab-plat-pills::-webkit-scrollbar {
+    display: none;
+  }
+  .uab-plat-pill {
+    flex: 0 0 auto;
+  }
+  .uab-actions {
+    flex-direction: column;
+  }
+  .uab-actions .uab-btn {
+    width: 100%;
+  }
+  .uab-tabs {
+    overflow-x: auto;
+    flex-wrap: nowrap;
+    padding-bottom: 2px;
+    scrollbar-width: none;
+  }
+  .uab-tabs::-webkit-scrollbar {
+    display: none;
+  }
+  .uab-tab {
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .uab-plat-pill,
+  .uab-btn,
+  html body header .logo {
+    transition: none !important;
+  }
+}

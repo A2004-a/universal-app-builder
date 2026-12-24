@@ -1,0 +1,15 @@
+{
+  "appId": "com.example.myapp",
+  "appName": "My App",
+  "webDir": "www",
+  "ios": {
+    "contentInset": "automatic",
+    "backgroundColor": "#0f1412"
+  },
+  "requirements": [
+    "macOS",
+    "Xcode",
+    "Apple Developer Account",
+    "Provisioning profile (never commit secrets)"
+  ]
+}

@@ -1,0 +1,23 @@
+# Dependencies & build outputs
+node_modules/
+dist/
+coverage/
+*.log
+
+# Signing keys & credentials (NEVER commit secrets)
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.mobileprovision
+*.pem
+.env
+.env.local
+.env.*.local
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+releases/
