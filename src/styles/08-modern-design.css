@@ -187,17 +187,10 @@ html body header :focus-visible {
   outline-offset: 2px !important;
 }
 
-/* Windows 11 subtle window control glyphs (clean hairline chrome, no clunky pill!) */
+/* Fake Windows titlebar controls hidden (native OS/browser provides real ones) */
 html[data-ui-platform="windows"] header::after {
-  content: "─   □   ✕" !important;
-  background: transparent !important;
-  color: var(--muted) !important;
-  font-size: 11px !important;
-  letter-spacing: 3px !important;
-  padding: 0 4px 0 12px !important;
-  margin-left: 6px !important;
-  border-left: 1px solid var(--line) !important;
-  border-radius: 0 !important;
+  content: none !important;
+  display: none !important;
 }
 
 /* macOS refined traffic lights */
