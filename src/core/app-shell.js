@@ -11,13 +11,28 @@
 const VIEW_STORAGE_KEY = 'uab-app-view';
 
 export const APP_VIEWS = Object.freeze([
-  { id: 'files', label: 'Files', icon: '📁', shortcut: '1', desc: 'Import HTML, folders, ZIP or paste code' },
-  { id: 'details', label: 'Details', icon: '🎛️', shortcut: '2', desc: 'Name, package ID, version, icon & options' },
-  { id: 'key', label: 'Signing', icon: '🔑', shortcut: '3', desc: 'Signing key, backup & certificates' },
-  { id: 'build', label: 'Build', icon: '⚡', shortcut: '4', desc: 'APK, AAB, EXE, MSIX, DMG, Linux, iOS & log' },
-  { id: 'studio', label: 'Studio', icon: '🧩', shortcut: '5', desc: 'Multi-platform queue, analyzer, SBOM & templates' },
-  { id: 'all', label: 'All Views', icon: '⊞', shortcut: '0', desc: 'Classic stacked overview' },
+  { id: 'files', label: 'Files', icon: 'folder', shortcut: '1', desc: 'Import HTML, folders, ZIP or paste code' },
+  { id: 'details', label: 'Details', icon: 'sliders', shortcut: '2', desc: 'Name, package ID, version, icon & options' },
+  { id: 'key', label: 'Signing', icon: 'key', shortcut: '3', desc: 'Signing key, backup & certificates' },
+  { id: 'build', label: 'Build', icon: 'package', shortcut: '4', desc: 'APK, AAB, EXE, MSIX, DMG, Linux, iOS & log' },
+  { id: 'studio', label: 'Studio', icon: 'layers', shortcut: '5', desc: 'Multi-platform queue, analyzer, SBOM & templates' },
+  { id: 'all', label: 'All Views', icon: 'grid', shortcut: '0', desc: 'Classic stacked overview' },
 ]);
+
+const ICON_PATHS = {
+  folder: '<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>',
+  sliders: '<line x1="4" x2="4" y1="21" y2="14"/><line x1="4" x2="4" y1="10" y2="3"/><line x1="12" x2="12" y1="21" y2="12"/><line x1="12" x2="12" y1="8" y2="3"/><line x1="20" x2="20" y1="21" y2="16"/><line x1="20" x2="20" y1="12" y2="3"/><line x1="2" x2="6" y1="14" y2="14"/><line x1="10" x2="14" y1="8" y2="8"/><line x1="18" x2="22" y1="16" y2="16"/>',
+  key: '<circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/>',
+  package: '<path d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z"/><path d="M12 22V12"/><path d="m3.3 7 7.703 4.734a2 2 0 0 0 1.994 0L20.7 7"/>',
+  layers: '<path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/>',
+  grid: '<rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/>',
+};
+
+function createNavIcon(doc, name, size = 16) {
+  const wrap = doc.createElement('span');
+  wrap.innerHTML = `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON_PATHS[name] || ICON_PATHS.grid}</svg>`;
+  return wrap.firstChild;
+}
 
 const VALID_VIEWS = new Set(APP_VIEWS.map((v) => v.id));
 
@@ -119,16 +134,18 @@ export function mountNativeAppShell({ doc = globalThis.document, storage = globa
   const rail = makeEl('aside', { id: 'uabAppRail', class: 'uab-app-rail', 'aria-label': 'Workspace navigation' });
   const canvas = makeEl('div', { id: 'uabCanvas', class: 'uab-canvas' });
 
-  // Sidebar brand status header
+  // Sidebar version header (clean, no eyebrow kicker)
   const railTop = makeEl(
     'div',
     { class: 'uab-rail-top' },
-    makeEl('span', { class: 'uab-rail-kicker' }, 'WORKSPACE'),
+    makeEl('span', { class: 'uab-rail-brand' }, 'Navigation'),
     makeEl('span', { class: 'uab-rail-ver' }, `v${app?.version || '0.0.1'}`)
   );
   const railNav = makeEl('nav', { class: 'uab-rail-nav', 'aria-label': 'App views' });
 
   for (const v of APP_VIEWS) {
+    const icoSpan = makeEl('span', { class: 'uab-rail-ico', 'aria-hidden': 'true' });
+    icoSpan.appendChild(createNavIcon(doc, v.icon, 16));
     const btn = makeEl(
       'button',
       {
@@ -138,7 +155,7 @@ export function mountNativeAppShell({ doc = globalThis.document, storage = globa
         title: `${v.desc} (Alt+${v.shortcut})`,
         onclick: () => setView(v.id, { focusTop: true }),
       },
-      makeEl('span', { class: 'uab-rail-ico', 'aria-hidden': 'true' }, v.icon),
+      icoSpan,
       makeEl('span', { class: 'uab-rail-lbl' }, v.label),
       makeEl('kbd', { class: 'uab-rail-kbd' }, v.shortcut)
     );
@@ -149,7 +166,7 @@ export function mountNativeAppShell({ doc = globalThis.document, storage = globa
   const railFooter = makeEl(
     'div',
     { class: 'uab-rail-footer' },
-    makeEl('div', { class: 'uab-rail-status' }, '● Ready · Offline-first'),
+    makeEl('div', { class: 'uab-rail-status' }, makeEl('span', { class: 'uab-rail-dot', 'aria-hidden': 'true' }), 'Ready · Offline-first'),
     makeEl('div', { class: 'uab-rail-hint' }, 'Alt+1–5 switch · Alt+0 all')
   );
 
@@ -169,6 +186,8 @@ export function mountNativeAppShell({ doc = globalThis.document, storage = globa
   // Compact native bottom navigation bar for Android / iOS / narrow viewports
   const bottomNav = makeEl('nav', { id: 'uabBottomNav', class: 'uab-bottom-nav', 'aria-label': 'Mobile app navigation' });
   for (const v of APP_VIEWS.slice(0, 5)) {
+    const bIco = makeEl('span', { class: 'uab-bottom-ico', 'aria-hidden': 'true' });
+    bIco.appendChild(createNavIcon(doc, v.icon, 18));
     const b = makeEl(
       'button',
       {
@@ -177,7 +196,7 @@ export function mountNativeAppShell({ doc = globalThis.document, storage = globa
         'data-view': v.id,
         onclick: () => setView(v.id, { focusTop: true }),
       },
-      makeEl('span', { class: 'uab-bottom-ico', 'aria-hidden': 'true' }, v.icon),
+      bIco,
       makeEl('span', { class: 'uab-bottom-lbl' }, v.label)
     );
     bottomBtns.push(b);
