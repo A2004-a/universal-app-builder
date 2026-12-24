@@ -75,7 +75,7 @@ test('Native app shell classifies nested .side sections and PWA assets are valid
   assert.ok(coreCtrl.includes("register('./sw.js')"), 'Must register real ./sw.js service worker');
   assert.ok(coreCtrl.includes('Universal App Builder'));
 
-  for (const cssFile of ['06-platform-ui.css', '07-native-app-shell.css', '08-modern-design.css', '09-studio-pro.css']) {
+  for (const cssFile of ['06-platform-ui.css', '07-native-app-shell.css', '08-modern-design.css', '09-studio-pro.css', '10-top-level-polish.css']) {
     const src = fs.readFileSync(path.join(ROOT, 'src/styles', cssFile), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
     const opens = (src.match(/\{/g) || []).length;
     const closes = (src.match(/\}/g) || []).length;

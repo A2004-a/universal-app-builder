@@ -100,6 +100,7 @@ export function mountNativeAppShell({ doc = globalThis.document, storage = globa
   const viewHeaderTitle = makeEl('h2', { id: 'uabViewTitle', class: 'uab-vh-title' }, 'Files');
   const viewHeaderDesc = makeEl('p', { id: 'uabViewDesc', class: 'uab-vh-desc' }, 'Import HTML, folders, ZIP or paste code');
   const viewHeaderMeta = makeEl('span', { id: 'uabViewMeta', class: 'uab-vh-meta' }, 'No files loaded');
+  const hdrCrumbEl = makeEl('span', { id: 'uabHdrCrumb', class: 'uab-hdr-crumb' }, 'Project Files');
   const statusViewEl = makeEl('span', { id: 'uabStatusView', class: 'uab-sb-item' }, 'Files');
   const statusPlatEl = makeEl('span', { id: 'uabStatusPlat', class: 'uab-sb-item' }, 'Windows');
   const projNameEl = makeEl('div', { id: 'uabProjName', class: 'uab-pc-name' }, 'My Web App');
@@ -129,9 +130,17 @@ export function mountNativeAppShell({ doc = globalThis.document, storage = globa
       try { storage.setItem(VIEW_STORAGE_KEY, next); } catch { /* ignore */ }
     }
     const meta = APP_VIEWS.find((v) => v.id === next) || APP_VIEWS[0];
-    viewHeaderTitle.textContent = next === 'all' ? 'All Views' : next === 'key' ? 'Signing Key' : next === 'details' ? 'App Details' : next === 'build' ? 'Build Pipeline' : next === 'studio' ? 'Cross-Platform Studio' : 'Project Files';
+    const fullTitle = next === 'all' ? 'All Views' : next === 'key' ? 'Signing Key' : next === 'details' ? 'App Details' : next === 'build' ? 'Build Pipeline' : next === 'studio' ? 'Cross-Platform Studio' : 'Project Files';
+    viewHeaderTitle.textContent = fullTitle;
+    hdrCrumbEl.textContent = fullTitle;
     viewHeaderDesc.textContent = meta.desc;
     statusViewEl.textContent = meta.label;
+    const canvasAnim = doc.getElementById('uabCanvas');
+    if (canvasAnim) {
+      canvasAnim.classList.remove('uab-is-entering');
+      void canvasAnim.offsetWidth;
+      canvasAnim.classList.add('uab-is-entering');
+    }
     for (const b of railBtns) {
       const isActive = b.dataset.view === next;
       b.setAttribute('aria-current', isActive ? 'page' : 'false');
@@ -362,14 +371,22 @@ export function mountNativeAppShell({ doc = globalThis.document, storage = globa
     else if (e.key === 'Enter' && cmdVisible[cmdIdx]) { e.preventDefault(); const pick = cmdVisible[cmdIdx]; closeCmd(); pick.run(); }
   });
 
-  // Add subtle Command trigger pill inside desktop top header bar (before Guide)
+  // Add live breadcrumb + subtle Raycast-style Command search pill inside desktop top header bar
   const headerEl = doc.querySelector('body > header');
+  const ttlEl = doc.querySelector('body > header .ttl');
+  if (ttlEl && !doc.getElementById('uabHdrCrumb')) {
+    ttlEl.appendChild(hdrCrumbEl);
+  }
   const guideBtn = doc.getElementById('guideBtn');
   if (headerEl && !doc.getElementById('uabCmdBtn')) {
+    const searchIco = doc.createElement('span');
+    searchIco.setAttribute('aria-hidden', 'true');
+    searchIco.innerHTML = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>';
     const cmdBtn = makeEl(
       'button',
       { type: 'button', id: 'uabCmdBtn', class: 'uab-cmd-trigger', title: 'Quick Command Palette (Ctrl+K)', onclick: openCmd },
-      makeEl('span', {}, 'Commands'),
+      searchIco.firstChild,
+      makeEl('span', { class: 'uab-cmd-lbl' }, 'Search or jump…'),
       makeEl('kbd', {}, 'Ctrl K')
     );
     if (guideBtn && guideBtn.parentNode === headerEl) headerEl.insertBefore(cmdBtn, guideBtn);

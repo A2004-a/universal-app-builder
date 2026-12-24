@@ -474,8 +474,16 @@ export function mountUniversalPanel(app, mountNode) {
     table.appendChild(el('thead', {}, el('tr', {}, el('th', {}, 'Capability'), el('th', {}, 'Category'), el('th', {}, 'Status'), el('th', {}, 'Notes'))));
     const tbody = el('tbody', {});
     for (const f of list) {
+      const ok = f.status === 'available' || f.status === 'ready';
       tbody.appendChild(
-        el('tr', {}, el('td', {}, f.name), el('td', {}, f.category), el('td', {}, f.status.toUpperCase()), el('td', {}, f.notes || '—'))
+        el(
+          'tr',
+          {},
+          el('td', {}, f.name),
+          el('td', {}, f.category),
+          el('td', {}, el('span', { class: `uab-status-pill${ok ? '' : ' warn'}` }, f.status.toUpperCase())),
+          el('td', {}, f.notes || '—')
+        )
       );
     }
     table.appendChild(tbody);
