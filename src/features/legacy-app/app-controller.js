@@ -1599,8 +1599,49 @@ function zipNext(k) { log('Tip: ' + ZIP_NEXT[k], 'w'); }
 // Make all store files: collect the four results and save them as one ZIP (phones often block several downloads)
 window.h2aSaveAll = async list => { const z = await ApkCore.makeZip(list.map(f => ({ name: f.name, data: f.bytes, store: true }))); window.__h2aCap = null; await saveBytes(z, fileSlug() + '-all-store-files.zip', 'application/zip'); };
 window.h2aSave = saveBytes;
+function androidSafeFilename(name) {
+  let clean = String(name || 'download').trim() || 'download';
+  try {
+    const seen = JSON.parse(store.get('h2a-android-saved') || '{}');
+    if (seen[clean]) {
+      const next = seen[clean] + 1;
+      seen[clean] = next;
+      store.set('h2a-android-saved', JSON.stringify(seen));
+      const dot = clean.lastIndexOf('.');
+      clean = dot > 0 ? `${clean.slice(0, dot)}-${next}${clean.slice(dot)}` : `${clean}-${next}`;
+    } else {
+      seen[clean] = 1;
+      store.set('h2a-android-saved', JSON.stringify(seen));
+    }
+  } catch { /* ignore storage errors */ }
+  return clean;
+}
+function androidBridgeSave(bytes, name, type) {
+  const bridge = globalThis.AndroidApp;
+  if (!bridge || typeof bridge.begin !== 'function' || typeof bridge.chunk !== 'function' || typeof bridge.end !== 'function') return false;
+  const id = `${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
+  const saveName = androidSafeFilename(name);
+  const CHUNK = 131072; // 128 KB raw (~174 KB base64) — safely under Android WebView/Binder 1 MB IPC limits
+  (async () => {
+    try {
+      const data = bytes instanceof Uint8Array ? bytes : (bytes instanceof Blob ? new Uint8Array(await bytes.arrayBuffer()) : new Uint8Array(bytes));
+      bridge.begin(id, saveName, type || 'application/octet-stream');
+      for (let pos = 0; pos < data.length; pos += CHUNK) {
+        bridge.chunk(id, b64.enc(data.subarray(pos, Math.min(pos + CHUNK, data.length))));
+        if (pos + CHUNK < data.length) await new Promise((r) => setTimeout(r, 4));
+      }
+      bridge.end(id);
+      log(`Sent ${saveName} (${fmt(data.length)}) to Android Downloads.`, 'ok');
+    } catch (err) {
+      try { if (typeof bridge.fail === 'function') bridge.fail(id); } catch { /* ignore */ }
+      log(`Could not save ${saveName} via Android bridge: ${(err && err.message) || err}`, 'e');
+    }
+  })();
+  return true;
+}
 function saveBytes(bytes, name, type) {
   if (window.__h2aCap) { window.__h2aCap.push({ name, bytes }); return; } // v2.70.0: Everything (.zip) collects the files instead of downloading each
+  if (!PUB && androidBridgeSave(bytes, name, type)) return;
   if (!PUB) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([bytes], { type })); a.download = name; a.rel = 'noopener'; a.style.display = 'none'; document.body.appendChild(a); a.click(); setTimeout(() => { a.remove(); URL.revokeObjectURL(a.href); }, 120000); return; }
   return (async () => {
     try {
@@ -1920,7 +1961,12 @@ jobs:
   finally { b.disabled = false; }
 };
 $('fileFilter').oninput = () => { restoring = true; render(); restoring = false; };
-$('dl').addEventListener('click', e => { if (PUB && e.currentTarget.__apk) { e.preventDefault(); saveBytes(e.currentTarget.__apk.apk, e.currentTarget.__apk.name, 'application/vnd.android.package-archive'); } });
+$('dl').addEventListener('click', e => {
+  if (e.currentTarget.__apk && (PUB || (globalThis.AndroidApp && typeof globalThis.AndroidApp.begin === 'function'))) {
+    e.preventDefault();
+    saveBytes(e.currentTarget.__apk.apk, e.currentTarget.__apk.name, 'application/vnd.android.package-archive');
+  }
+});
 $('logSave').onclick = () => saveBytes(enc($('log').innerText), 'build-log.txt', 'text/plain');
 const CRCT = new Uint32Array(256).map((_, i) => { let c = i; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
 // ---------- Store graphics (opaque icon, 1024x500 feature graphic) ----------
@@ -3806,32 +3852,52 @@ __AWAKE__        if (fullscreen()) {
         name = safeName(name);
         if (mime == null || mime.length() == 0) mime = "application/octet-stream";
         byte[] buf = new byte[65536]; int n;
-        if (Build.VERSION.SDK_INT >= 29) {
-            ContentValues cv = new ContentValues();
-            cv.put("_display_name", name); cv.put("mime_type", mime); cv.put("relative_path", "Download/"); cv.put("is_pending", 1);
-            Uri base = Uri.parse("content://media/external/downloads");
-            Uri u = getContentResolver().insert(base, cv);
-            if (u == null) throw new IOException("cannot create file");
-            OutputStream out = getContentResolver().openOutputStream(u);
-            try { while ((n = in.read(buf)) > 0) out.write(buf, 0, n); } finally { out.close(); in.close(); }
-            ContentValues done = new ContentValues(); done.put("is_pending", 0);
-            getContentResolver().update(u, done, null, null);
-            return "Downloads";
-        }
-        File dir = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
-        if (dir == null) dir = getFilesDir();
-        dir.mkdirs();
-        File f = new File(dir, name); int k = 1;
-        int dot = name.lastIndexOf('.');
-        while (f.exists()) { f = new File(dir, dot > 0 ? name.substring(0, dot) + " (" + k + ")" + name.substring(dot) : name + " (" + k + ")"); k++; }
-        OutputStream out = new FileOutputStream(f);
-        try { while ((n = in.read(buf)) > 0) out.write(buf, 0, n); } finally { out.close(); in.close(); }
-        return f.getParent();
+        File tmp = File.createTempFile("h2asave", ".tmp", getCacheDir());
+        try {
+            OutputStream tout = new FileOutputStream(tmp);
+            try { while ((n = in.read(buf)) > 0) tout.write(buf, 0, n); } finally { tout.close(); in.close(); }
+            if (Build.VERSION.SDK_INT >= 29) {
+                Uri base = Uri.parse("content://media/external/downloads");
+                int dot = name.lastIndexOf('.');
+                String[] mimes = mime.equals("application/octet-stream") ? new String[]{mime} : new String[]{mime, "application/octet-stream"};
+                for (int attempt = 0; attempt < 5; attempt++) {
+                    String tryName = attempt == 0 ? name : (dot > 0 ? name.substring(0, dot) + " (" + attempt + ")" + name.substring(dot) : name + " (" + attempt + ")");
+                    for (String tryMime : mimes) {
+                        Uri u = null;
+                        try {
+                            ContentValues cv = new ContentValues();
+                            cv.put("_display_name", tryName); cv.put("mime_type", tryMime); cv.put("relative_path", "Download/"); cv.put("is_pending", 1);
+                            u = getContentResolver().insert(base, cv);
+                            if (u == null) continue;
+                            OutputStream out = getContentResolver().openOutputStream(u);
+                            if (out == null) { getContentResolver().delete(u, null, null); continue; }
+                            InputStream tin = new FileInputStream(tmp);
+                            try { while ((n = tin.read(buf)) > 0) out.write(buf, 0, n); } finally { out.close(); tin.close(); }
+                            ContentValues done = new ContentValues(); done.put("is_pending", 0);
+                            getContentResolver().update(u, done, null, null);
+                            return "Downloads/" + tryName;
+                        } catch (Exception ignored) {
+                            if (u != null) { try { getContentResolver().delete(u, null, null); } catch (Exception ignored2) { } }
+                        }
+                    }
+                }
+            }
+            File dir = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
+            if (dir == null) dir = getFilesDir();
+            dir.mkdirs();
+            File f = new File(dir, name); int k = 1;
+            int dot = name.lastIndexOf('.');
+            while (f.exists()) { f = new File(dir, dot > 0 ? name.substring(0, dot) + " (" + k + ")" + name.substring(dot) : name + " (" + k + ")"); k++; }
+            OutputStream out = new FileOutputStream(f);
+            InputStream tin = new FileInputStream(tmp);
+            try { while ((n = tin.read(buf)) > 0) out.write(buf, 0, n); } finally { out.close(); tin.close(); }
+            return f.getParent() + "/" + f.getName();
+        } finally { tmp.delete(); }
     }
 
     void saveAndTell(String name, String mime, InputStream in) {
         try { String where = saveStream(name, mime, in); toast("Saved " + safeName(name) + " in " + where); }
-        catch (Exception e) { toast("Could not save the file"); }
+        catch (Exception e) { toast("Could not save the file: " + (e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName())); }
     }
 
     void handleDownload(final String url, String ua, String cd, final String mime) {
@@ -7754,7 +7820,11 @@ async function showApkDone(o, popup) {
     $('doneKey').hidden = $('resKeyWarn').hidden;
     $('doneDl').textContent = 'Download APK · ' + fmt(o.apk.length);
     if (!popup && $('autoDl').checked) { // straight to the download: no pop-up (the Details & install steps button still opens it)
-      $('dl').click();
+      if (globalThis.AndroidApp && typeof globalThis.AndroidApp.begin === 'function') {
+        saveBytes(o.apk, o.name, 'application/vnd.android.package-archive');
+      } else {
+        $('dl').click();
+      }
       log('Download started: ' + o.name + ' (' + fmt(o.apk.length) + '). Press "Details & install steps" for install steps, a summary and your key backup.', 'ok');
       return;
     }
@@ -7762,7 +7832,15 @@ async function showApkDone(o, popup) {
     $('doneDl').focus({ preventScroll: true });
   } catch (e) { console.error('done popup', e); }
 }
-$('doneDl').onclick = () => { $('dl').click(); doneFlash($('doneDl'), 'Download started ✓', 2200); };
+$('doneDl').onclick = () => {
+  const o = window.__h2aLast;
+  if (o && globalThis.AndroidApp && typeof globalThis.AndroidApp.begin === 'function') {
+    saveBytes(o.apk, o.name, 'application/vnd.android.package-archive');
+  } else {
+    $('dl').click();
+  }
+  doneFlash($('doneDl'), 'Download started ✓', 2200);
+};
 $('autoDl').checked = store.get('h2a-autodl') === '1';
 $('autoDl').addEventListener('change', () => { store.set('h2a-autodl', $('autoDl').checked ? '1' : '0'); });
 $('doneShare').onclick = () => $('shareBtn').click();

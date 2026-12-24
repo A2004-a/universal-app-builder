@@ -4,7 +4,7 @@
 
 ![Version](https://img.shields.io/badge/version-v0.0.1-1c5fd0)
 ![Platforms](https://img.shields.io/badge/platforms-Android%20%7C%20Windows%20%7C%20macOS%20%7C%20Linux%20%7C%20iOS%20%7C%20Web-6540d8)
-![Tests](https://img.shields.io/badge/tests-45%2F45%20passing-3ddc84)
+![Tests](https://img.shields.io/badge/tests-46%2F46%20passing-3ddc84)
 ![License](https://img.shields.io/badge/license-MIT-0f172a)
 
 A modular, zero-dependency, cross-platform application builder that transforms HTML, CSS, JS, and web projects into **Android (APK/AAB)**, **Windows (EXE/MSIX)**, **macOS (DMG/.app)**, **Linux (tar.gz)**, **iOS (Web App/Xcode Kit)**, and **Web/PWA** packages — running directly in your browser (even offline) and via Node.js CLI.
@@ -16,10 +16,10 @@ Click any link below to download the verified release package directly from [Git
 | Platform | Format | Size | Download | Verification & Notes |
 | --- | --- | ---: | :---: | --- |
 | **Android** | Signed APK (v2) | 1.27 MB | [Download `.apk`](https://github.com/A2004-a/universal-app-builder/releases/download/v0.0.1/universal-app-builder-v0.0.1.apk) | 512px + adaptive icon (v26) + `#0c0f15` `windowBackground` · `verifyApk` v2 PASS |
-| **Android** | Signed AAB (JAR v1) | 1.27 MB | [Download `.aab`](https://github.com/A2004-a/universal-app-builder/releases/download/v0.0.1/universal-app-builder-v0.0.1.aab) | 512px + **adaptive icon (v26)** + `targetSdk 36` · `verifyJar` PASS (upload keystore for Play Store) |
-| **Windows** | Recommended ZIP Bundle | 1015.3 KB | [Download `win-x64.zip`](https://github.com/A2004-a/universal-app-builder/releases/download/v0.0.1/universal-app-builder-v0.0.1-win-x64.zip) | `.exe` + **`Unblock and Open.cmd`** + SHA-256 PowerShell README (extract first!) |
+| **Android** | Signed AAB (JAR v1) | 1.28 MB | [Download `.aab`](https://github.com/A2004-a/universal-app-builder/releases/download/v0.0.1/universal-app-builder-v0.0.1.aab) | 512px + **adaptive icon (v26)** + `targetSdk 36` · `verifyJar` PASS (upload keystore for Play Store) |
+| **Windows** | Recommended ZIP Bundle | 1016.5 KB | [Download `win-x64.zip`](https://github.com/A2004-a/universal-app-builder/releases/download/v0.0.1/universal-app-builder-v0.0.1-win-x64.zip) | `.exe` + **`Unblock and Open.cmd`** + SHA-256 PowerShell README (extract first!) |
 | **Windows** | Portable EXE (x64) | 2.39 MB | [Download `.exe`](https://github.com/A2004-a/universal-app-builder/releases/download/v0.0.1/universal-app-builder-v0.0.1-win-x64.exe) | Fixed `__cfg` + PE checksum + `file://` bundle + real 16–256px icons · unsigned |
-| **Windows** | Store MSIX (x64) | 2.42 MB | [Download `.msix`](https://github.com/A2004-a/universal-app-builder/releases/download/v0.0.1/universal-app-builder-v0.0.1-win-x64.msix) | Fixed `App.exe` + real opaque 44/50/150px icons · unsigned for Partner Center |
+| **Windows** | Store MSIX (x64) | 2.43 MB | [Download `.msix`](https://github.com/A2004-a/universal-app-builder/releases/download/v0.0.1/universal-app-builder-v0.0.1-win-x64.msix) | Fixed `App.exe` + real opaque 44/50/150px icons · unsigned for Partner Center |
 | **macOS** | Disk Image (UDIF HFS+) | 2.54 MB | [Download `.dmg`](https://github.com/A2004-a/universal-app-builder/releases/download/v0.0.1/universal-app-builder-v0.0.1-macos.dmg) | HIG squircle `.icns` + Retina 512px `.VolumeIcon.icns` + bg + `.DS_Store` · `verifyDmg` 0 problems |
 | **macOS** | App Bundle (`.app.zip`) | 2.06 MB | [Download `.app.zip`](https://github.com/A2004-a/universal-app-builder/releases/download/v0.0.1/universal-app-builder-v0.0.1-macos-app.zip) | POSIX `0o755`/`0o644` modes + 11-chunk Retina `.icns` + `Info.plist` v0.0.1 · unsigned |
 | **Linux** | Portable `.tar.gz` | 1.14 MB | [Download `.tar.gz`](https://github.com/A2004-a/universal-app-builder/releases/download/v0.0.1/universal-app-builder-v0.0.1-linux-x64.tar.gz) | Real 512px icon + `StartupWMClass` `.desktop` + `run.sh`, `install.sh`, `uninstall.sh` |

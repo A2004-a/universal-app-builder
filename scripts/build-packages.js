@@ -234,13 +234,16 @@ function loadPureJsEngines() {
   const dexSrc = fs.readFileSync(path.join(ROOT, 'src/platforms/android/dex-payload.js'), 'utf8');
   const appLines = fs.readFileSync(path.join(ROOT, 'src/features/legacy-app/app-controller.js'), 'utf8').split(/\r?\n/);
 
+  const injectStart = appLines.findIndex((l) => /^function injectHead\(/.test(l));
+  const winStart = appLines.findIndex((l) => /^const EXE_B64\s*=/.test(l));
+  const winEnd = appLines.findIndex((l) => /^function exeReadme\(/.test(l));
   const icnsIdx = appLines.findIndex((l) => /^function icnsFromPng\(/.test(l));
   const msixStart = appLines.findIndex((l) => /^function msixVersion\(/.test(l));
   const msixEnd = appLines.findIndex((l) => /^\$\('msixBtn'\)\.onclick/.test(l));
   const deskEnd = appLines.findIndex((l) => /^async function desktopBuildAndSave\(/.test(l));
 
-  const injectHeadSlice = appLines.slice(1695, 1703).join('\n'); // injectHead
-  const winSlice = appLines.slice(2206, 2620).join('\n'); // EXE_B64 .. exeFileFix
+  const injectHeadSlice = appLines.slice(injectStart, injectStart + 8).join('\n'); // injectHead
+  const winSlice = appLines.slice(winStart, winEnd).join('\n'); // EXE_B64 .. exeFileFix
   const deskSlice = appLines.slice(icnsIdx, deskEnd).join('\n'); // icnsFromPng .. verifyDmg
   const msixSlice = appLines.slice(msixStart, msixEnd).join('\n'); // msixVersion .. msixPackage
 

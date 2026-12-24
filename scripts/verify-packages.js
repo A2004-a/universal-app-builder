@@ -117,9 +117,11 @@ function parseTarEntries(tarBytes) {
 function loadVerifiers() {
   const apkCoreSrc = fs.readFileSync(path.join(ROOT, 'src/platforms/android/apk-core.js'), 'utf8');
   const appLines = fs.readFileSync(path.join(ROOT, 'src/features/legacy-app/app-controller.js'), 'utf8').split(/\r?\n/);
+  const winStart = appLines.findIndex((l) => /^const EXE_B64\s*=/.test(l));
+  const winEnd = appLines.findIndex((l) => /^function exeReadme\(/.test(l));
   const icnsIdx = appLines.findIndex((l) => /^function icnsFromPng\(/.test(l));
   const deskEnd = appLines.findIndex((l) => /^async function desktopBuildAndSave\(/.test(l));
-  const winSlice = appLines.slice(2206, 2620).join('\n');
+  const winSlice = appLines.slice(winStart, winEnd).join('\n');
   const deskSlice = appLines.slice(icnsIdx, deskEnd).join('\n');
   const sandbox = {
     TextEncoder, TextDecoder, Uint8Array, Uint16Array, Uint32Array, Int32Array,

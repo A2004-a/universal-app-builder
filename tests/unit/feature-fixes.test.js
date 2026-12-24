@@ -98,3 +98,55 @@ test('readLegacyUiContextAsync resolves lazy H2A_files get() descriptors to real
     else globalThis.H2A_files = prevFiles;
   }
 });
+
+test('androidBridgeSave streams 815 KB APK in <= 180 KB base64 chunks with unique names', async () => {
+  const fs = await import('node:fs');
+  const vm = await import('node:vm');
+  const src = fs.readFileSync('src/features/legacy-app/app-controller.js', 'utf8');
+  const start = src.indexOf('function androidSafeFilename(');
+  const end = src.indexOf('function saveBytes(');
+  assert.ok(start > 0 && end > start);
+  const snippet = src.slice(start, end);
+
+  const calls = [];
+  const kv = new Map();
+  const sandbox = {
+    Uint8Array, Blob, Math, Date, JSON, Promise, setTimeout,
+    store: { get: (k) => kv.get(k) || null, set: (k, v) => kv.set(k, v) },
+    b64: { enc: (u) => Buffer.from(u).toString('base64') },
+    fmt: (n) => `${n} B`,
+    log: () => {},
+    globalThis: {
+      AndroidApp: {
+        begin: (id, name, mime) => calls.push({ op: 'begin', id, name, mime }),
+        chunk: (id, data) => calls.push({ op: 'chunk', id, data }),
+        end: (id) => calls.push({ op: 'end', id }),
+        fail: (id) => calls.push({ op: 'fail', id }),
+      },
+    },
+  };
+  vm.createContext(sandbox);
+  vm.runInContext(snippet, sandbox);
+
+  const payload = new Uint8Array(815000);
+  for (let i = 0; i < payload.length; i++) payload[i] = i & 255;
+
+  assert.equal(sandbox.androidBridgeSave(payload, 'HTML-to-APK-v0.0.1.apk', 'application/vnd.android.package-archive'), true);
+  assert.equal(sandbox.androidBridgeSave(payload.subarray(0, 1024), 'HTML-to-APK-v0.0.1.apk', 'application/vnd.android.package-archive'), true);
+  await new Promise((r) => setTimeout(r, 120));
+
+  const begins = calls.filter((c) => c.op === 'begin');
+  assert.equal(begins.length, 2);
+  assert.equal(begins[0].name, 'HTML-to-APK-v0.0.1.apk');
+  assert.equal(begins[1].name, 'HTML-to-APK-v0.0.1-2.apk');
+  assert.equal(begins[0].mime, 'application/vnd.android.package-archive');
+
+  const firstChunks = calls.filter((c) => c.op === 'chunk' && c.id === begins[0].id);
+  assert.ok(firstChunks.length >= 6);
+  for (const ch of firstChunks) assert.ok(ch.data.length <= 180000, `Chunk too large: ${ch.data.length}`);
+  const rebuilt = Buffer.concat(firstChunks.map((c) => Buffer.from(c.data, 'base64')));
+  assert.equal(rebuilt.length, payload.length);
+  assert.ok(Buffer.from(payload).equals(rebuilt));
+  assert.equal(calls.filter((c) => c.op === 'end').length, 2);
+  assert.equal(calls.filter((c) => c.op === 'fail').length, 0);
+});
