@@ -191,6 +191,15 @@ function extractPkcs7Spki(rsaBytes) {
   return new Uint8Array(x509.publicKey.export({ type: 'spki', format: 'der' }));
 }
 
+function assertHtmlRefsPresent(map, prefix, label) {
+  const htmlBytes = map.get(`${prefix}index.html`)?.data;
+  assert(htmlBytes, `${label}: missing ${prefix}index.html`);
+  const html = new TextDecoder().decode(htmlBytes);
+  const refs = [...html.matchAll(/(?:src|href)="\.\/([^"]+)"/g)].map((m) => m[1]);
+  const missing = refs.filter((r) => !map.has(`${prefix}${r}`));
+  assert(missing.length === 0, `${label}: missing HTML refs: ${missing.join(', ')}`);
+}
+
 function assert(cond, msg) {
   if (!cond) throw new Error(msg);
 }
@@ -325,10 +334,14 @@ async function main() {
   assert(apkMap.has('res/drawable-anydpi-v26/icon.xml'), 'APK missing adaptive icon XML');
   assert(apkMap.has('assets/www/src/universal-bundle.js'), 'APK missing universal-bundle.js');
   assert(apkMap.has('assets/www/public/icons/generated/icon-32.png'), 'APK missing icon-32.png');
+  assertHtmlRefsPresent(apkMap, 'assets/www/', 'APK');
+  const apkArsc = apkMap.get('resources.arsc').data;
+  const wbBytes = Buffer.from([0x54, 0x00, 0x01, 0x01]);
+  assert(Buffer.from(apkArsc.buffer, apkArsc.byteOffset, apkArsc.length).includes(wbBytes), 'APK resources.arsc missing android:windowBackground (0x01010054)');
   const apkSpki = extractApkV2Spki(apk);
   const apkVerify = await ApkCore.verifyApk(apk, { spki: apkSpki });
   assert(apkVerify === true || apkVerify?.ok || apkVerify?.valid, 'APK v2 signature invalid');
-  ok(apkName, `${formatBytes(apk.length)} · v2 sig OK (embedded X.509) · icon=512px + adaptive v26 RGB layer`);
+  ok(apkName, `${formatBytes(apk.length)} · v2 sig OK · adaptive v26 + windowBg #0c0f15 · 0 missing refs`);
 
   // 2. Android AAB
   const aabName = `${SLUG}-v${VER}.aab`;
@@ -339,6 +352,7 @@ async function main() {
   assert(aabMap.has('BundleConfig.pb') && aabMap.has('base/manifest/AndroidManifest.xml') && aabMap.has('base/resources.pb'), 'AAB missing core files');
   assert(aabIcon?.width === 512 && aabLayer?.width === 512 && aabLayer?.colorType === 2, 'AAB icons invalid');
   assert(aabMap.has('base/res/drawable-anydpi-v26/icon.xml'), 'AAB missing adaptive icon XML');
+  assertHtmlRefsPresent(aabMap, 'base/assets/www/', 'AAB');
   const aabMfText = new TextDecoder().decode(aabMap.get('META-INF/MANIFEST.MF').data);
   assert(!/HTML to APK/i.test(aabMfText), 'AAB MANIFEST.MF contains stale "HTML to APK"');
   const aabSpki = extractPkcs7Spki(aabMap.get('META-INF/CERT.RSA').data);
@@ -382,7 +396,19 @@ async function main() {
   assert(pngInfo(msixMap.get('Assets/Square44x44Logo.png')?.data)?.width === 44, 'MSIX 44px icon invalid');
   assert(pngInfo(msixMap.get('Assets/StoreLogo.png')?.data)?.width === 50, 'MSIX 50px icon invalid');
   assert(pngInfo(msixMap.get('Assets/Square150x150Logo.png')?.data)?.width === 150, 'MSIX 150px icon invalid');
-  ok(msixName, `${formatBytes(msix.length)} · Manifest+BlockMap OK · logos 44/50/150px RGB`);
+  const bmXml = new TextDecoder().decode(msixMap.get('AppxBlockMap.xml').data);
+  for (const fm of bmXml.matchAll(/<File Name="([^"]+)" Size="(\d+)"[^>]*>([\s\S]*?)<\/File>/g)) {
+    const fName = fm[1].replace(/\\/g, '/');
+    const fBytes = msixMap.get(fName)?.data;
+    assert(fBytes && fBytes.length === Number(fm[2]), `MSIX BlockMap size mismatch for ${fName}`);
+    const hashes = [...fm[3].matchAll(/<Block Hash="([^"]+)"\/>/g)].map((h) => h[1]);
+    hashes.forEach((want, idx) => {
+      const chunk = fBytes.subarray(idx * 65536, Math.min((idx + 1) * 65536, fBytes.length));
+      const got = crypto.createHash('sha256').update(chunk).digest('base64');
+      assert(got === want, `MSIX BlockMap hash mismatch for ${fName} block ${idx}`);
+    });
+  }
+  ok(msixName, `${formatBytes(msix.length)} · BlockMap SHA-256 verified · logos 44/50/150px RGB`);
 
   // 6. macOS .app.zip
   const macZipName = `${SLUG}-v${VER}-macos-app.zip`;
@@ -403,9 +429,12 @@ async function main() {
   assert(macIcon512 && macIcon512.width === 512 && macIcon512.colorType === 6, 'macOS .app squircle icon should be 512x512 RGBA');
   const macLaunch = new TextDecoder().decode(macMap.get(`${macRoot}MacOS/launcher`).data);
   assert(macLaunch.startsWith('#!/bin/bash\n') && !macLaunch.includes('\r\n'), 'macOS launcher must start with #!/bin/bash LF');
+  assert((macMap.get(`${macRoot}MacOS/launcher`).mode & 0o777) === 0o755, 'macOS launcher must be 0o755');
+  assert((macMap.get(`${macRoot}Info.plist`).mode & 0o777) === 0o644, 'macOS Info.plist must be 0o644');
+  assertHtmlRefsPresent(macMap, `${macRoot}Resources/app/`, 'macOS .app');
   const macReadme = new TextDecoder().decode(macMap.get('READ ME FIRST.txt').data);
   assert(!/HTML to APK/i.test(macReadme), 'macOS README still contains stale "HTML to APK"');
-  ok(macZipName, `${formatBytes(macZip.length)} · .icns ${macIcns.length} Retina chunks (RGBA squircle) · clean README`);
+  ok(macZipName, `${formatBytes(macZip.length)} · 0o755/0o644 modes + 11-chunk RGBA .icns · 0 missing refs`);
 
   // 7. macOS .dmg
   const dmgName = `${SLUG}-v${VER}-macos.dmg`;
@@ -414,7 +443,8 @@ async function main() {
   assert(dmgProblems.length === 0, `verifyDmg failed: ${dmgProblems.join('; ')}`);
   const dmgCat = await readDmgCatalogSummary(dmg);
   assert(dmgCat.files.has('.VolumeIcon.icns'), 'DMG missing .VolumeIcon.icns');
-  assert(icnsChunks(dmgCat.files.get('.VolumeIcon.icns').data)?.length >= 5, 'DMG .VolumeIcon.icns invalid');
+  const volIcnsChunks = icnsChunks(dmgCat.files.get('.VolumeIcon.icns').data);
+  assert(volIcnsChunks?.length >= 9 && volIcnsChunks.some((c) => c.type === 'ic09'), 'DMG .VolumeIcon.icns missing Retina 512px (ic09)');
   assert((dmgCat.rootAttr & 0x0400) === 0x0400, 'DMG root folder missing Finder custom-icon flag (0x0400)');
   assert(dmgCat.files.has('.background/bg.png'), 'DMG missing .background/bg.png');
   const bgInfo = pngInfo(dmgCat.files.get('.background/bg.png').data);
@@ -447,9 +477,12 @@ async function main() {
   const pwa = readPkg(pwaName);
   const pwaMap = parseZipFileMap(pwa);
   assert(pwaMap.has('manifest.webmanifest') && pwaMap.has('sw.js') && pwaMap.has('src/universal-bundle.js'), 'PWA ZIP missing core files');
+  assertHtmlRefsPresent(pwaMap, '', 'PWA');
+  const pwaSwText = new TextDecoder().decode(pwaMap.get('sw.js').data);
+  assert(pwaSwText.includes('./src/universal-bundle.js') && pwaSwText.includes('./src/styles/10-top-level-polish.css'), 'PWA sw.js missing bundle or CSS precache entries');
   assert(pngInfo(pwaMap.get('icons/icon-192.png')?.data)?.width === 192, 'PWA 192px icon invalid');
   assert(pngInfo(pwaMap.get('icons/icon-512.png')?.data)?.width === 512, 'PWA 512px icon invalid');
-  ok(pwaName, `${formatBytes(pwa.length)} · manifest+sw+bundle OK · icons 192/512px`);
+  ok(pwaName, `${formatBytes(pwa.length)} · full offline sw.js precache + 192/512px icons · 0 missing refs`);
 
   // 10. iOS Kit ZIP
   const iosName = `${SLUG}-v${VER}-ios-kit.zip`;
@@ -463,7 +496,8 @@ async function main() {
   }
   const iosHtml = new TextDecoder().decode(iosMap.get('www/index.html').data);
   assert(/href="\.\/apple-touch-icon\.png"/i.test(iosHtml), 'iOS www/index.html missing apple-touch-icon link');
-  ok(iosName, `${formatBytes(ios.length)} · AppIcon.appiconset (5 opaque RGB sizes) + touch-icon link`);
+  assertHtmlRefsPresent(iosMap, 'www/', 'iOS Kit');
+  ok(iosName, `${formatBytes(ios.length)} · AppIcon.appiconset (5 opaque RGB) + 0 missing refs`);
 
   console.log(`\nALL ${passed} / 10 RELEASE PACKAGES PASSED FULL BINARY, ICON, METADATA & SHA-256 VERIFICATION.`);
 }

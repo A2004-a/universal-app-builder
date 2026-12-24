@@ -306,7 +306,7 @@ async function main() {
     cleartext: false,
     fullscreen: false,
     screenOrientation: -1,
-    bars: { status: '#0c0f15', nav: '#0c0f15' },
+    bars: { status: '#0c0f15', nav: '#0c0f15', bg: '#0c0f15' },
     dex: dexBytes,
     iconPng: iconSet[512],
     iconLayer: androidIconLayer,
@@ -448,7 +448,7 @@ async function main() {
     copy: 'MIT License — Universal App Builder',
     win: [1280, 820],
   });
-  const macAppZip = await eng.ApkCore.makeZip(macEntries.map((e) => ({ name: e.name, data: e.data, mode: e.mode })));
+  const macAppZip = await eng.ApkCore.makeZip(macEntries.map((e) => ({ name: e.name, data: e.data, mode: e.mode || 0o644 })));
   const macZipNames = listZipEntries(macAppZip).map((e) => e.name);
   save(
     `${APP_SLUG}-v${VER_NAME}-macos-app.zip`,
@@ -463,7 +463,7 @@ async function main() {
   const dmgVolName = `${APP_NAME} v${VER_NAME}`;
   const hfsWhen = (Math.floor(Date.now() / 1000) + 2082844800) >>> 0;
   const dmgBg = loadAsset('dmg-bg.png');
-  const volIconSet = Object.fromEntries(Object.entries(macIconSet).filter(([k]) => Number(k) <= 256));
+  const volIconSet = Object.fromEntries(Object.entries(macIconSet).filter(([k]) => Number(k) <= 512));
   const volIconIcns = eng.icnsFromPng(null, volIconSet);
   const bgAlias = eng.macAlias({ vol: dmgVolName, when: hfsWhen, parentId: 16, fileId: 17, parent: '.background', file: 'bg.png' });
   const dmgDsStore = eng.dsStoreFile(`${APP_NAME}.app`, 'READ ME FIRST.txt', bgAlias);
@@ -509,9 +509,20 @@ async function main() {
     `Real 512px icon.png + universal-bundle.js; GZIP 1f 8b valid (${linuxEntries.length} ustar entries)`
   );
 
-  // 9. Web / PWA .zip
+  // 9. Web / PWA .zip (ensure sw.js precaches universal-bundle.js + all 10 stylesheets for cold offline boot)
+  const pwaAppFiles = appFiles.map((f) => {
+    if (f.path !== 'sw.js') return f;
+    let swText = new TextDecoder().decode(f.data);
+    if (!swText.includes('./src/universal-bundle.js')) {
+      swText = swText.replace(
+        "'./public/icons/generated/icon-512.png',",
+        "'./public/icons/generated/icon-512.png',\n  './src/universal-bundle.js',"
+      );
+    }
+    return { path: f.path, data: new TextEncoder().encode(swText) };
+  });
   const pwaFiles = [
-    ...appFiles,
+    ...pwaAppFiles,
     { path: 'icons/icon-192.png', data: iconSet[192] },
     { path: 'icons/icon-512.png', data: iconSet[512] },
   ];

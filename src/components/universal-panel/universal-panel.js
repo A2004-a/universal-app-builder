@@ -35,7 +35,7 @@ export function mountUniversalPanel(app, mountNode) {
   let lastAnalysis = null;
   let lastResults = [];
   const selectedPlatforms = new Set(['web', 'android']);
-  const logLines = ['Universal Cross-Platform Build Engine ready. All existing HTML-to-APK features remain active above.'];
+  const logLines = ['Universal Cross-Platform Build Engine ready. All project tools remain active across the workspace.'];
 
   const consoleEl = el('div', { class: 'uab-console', role: 'log', 'aria-live': 'polite' }, logLines.join('\n'));
   const progressBar = el('div', { role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': '0' });

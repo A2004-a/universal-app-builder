@@ -221,7 +221,9 @@ const ApkCore = (() => {
     if (bars) {
       const argb = h => (0xff000000 | parseInt(h.slice(1), 16)) >>> 0;
       const light = h => { const n = parseInt(h.slice(1), 16); return 0.299 * (n >> 16) + 0.587 * (n >> 8 & 255) + 0.114 * (n & 255) > 150; };
-      const items = [[0x01010450, 0x12, 0xffffffff], [0x01010451, 0x1c, argb(bars.status)], [0x01010452, 0x1c, argb(bars.nav)],
+      const items = [
+        ...(bars.bg ? [[0x01010054, 0x1c, argb(bars.bg)]] : []),
+        [0x01010450, 0x12, 0xffffffff], [0x01010451, 0x1c, argb(bars.status)], [0x01010452, 0x1c, argb(bars.nav)],
         [0x010104e0, 0x12, light(bars.status) ? 0xffffffff : 0], [0x0101056c, 0x12, light(bars.nav) ? 0xffffffff : 0]];
       const sp = new Buf(); sp.u16(0x0202).u16(16).u32(20).u8(2).u8(0).u16(0).u32(1).u32(0);
       const st = new Buf(); st.u16(0x0201).u16(20 + CONFIG).u32(entriesStart + 16 + 12 * items.length).u8(2).u8(0).u16(0).u32(1).u32(entriesStart);

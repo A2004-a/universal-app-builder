@@ -1,11 +1,23 @@
 /* Universal App Builder — lightweight offline-first Service Worker (v0.0.1) */
-const CACHE_NAME = 'uab-shell-v0.0.1';
+const CACHE_NAME = 'uab-shell-v0.0.1-r2';
 const CORE_ASSETS = [
   './',
   './index.html',
   './manifest.webmanifest',
+  './src/core/bootstrap/early-head.js',
+  './src/styles/01-base.css',
+  './src/styles/02-layout-patches.css',
+  './src/styles/03-enhancements.css',
+  './src/styles/04-ui-theme.css',
+  './src/styles/05-universal-builder.css',
+  './src/styles/06-platform-ui.css',
+  './src/styles/07-native-app-shell.css',
+  './src/styles/08-modern-design.css',
+  './src/styles/09-studio-pro.css',
+  './src/styles/10-top-level-polish.css',
   './public/icons/favicon.svg',
   './public/icons/header-logo.png',
+  './public/icons/generated/icon-32.png',
   './public/icons/generated/icon-180.png',
   './public/icons/generated/icon-192.png',
   './public/icons/generated/icon-512.png',
