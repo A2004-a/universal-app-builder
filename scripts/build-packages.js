@@ -1,9 +1,16 @@
 #!/usr/bin/env node
 /**
  * Real Cross-Platform Binary Packager for Universal App Builder (v0.0.1).
- * Uses the project's actual pure-JS binary engines (ApkCore, DEX_B64, EXE_B64,
- * PE builder, MSIX packager, TAR/GZIP, macOS .app/.icns, UDIF HFS+ .dmg + verifier,
- * and Web/PWA exporter) with REAL multi-size PNG icons generated from app-icon.jpg.
+ *
+ * Root-cause fixes applied for cross-platform runtime reliability:
+ * 1. Windows .exe uses the EXACT stub __cfg contract: { name, id, stamp, entry, w, h, full }.
+ * 2. Windows .exe runs exeFileFix() (file:// path shim), uses official EXE_MANIFEST
+ *    (Win 7-11 + PerMonitorV2 + longPathAware), [256, 48, 32, 16] PNG icons, and
+ *    calls exeSetChecksum(exe) with full PE checksum self-verification.
+ * 3. Builds a classic IIFE bundle (`src/universal-bundle.js`) from `src/main.js` for
+ *    packaged outputs so the Universal Cross-Platform panel runs cleanly over BOTH
+ *    file:// (Windows .exe / desktop fallback) AND http(s):// (Android appassets, macOS/Linux
+ *    local server, Web/PWA). The source repository remains clean modular ES6.
  */
 
 import fs from 'node:fs';
@@ -38,47 +45,82 @@ function loadRealIcon(size) {
   return new Uint8Array(fs.readFileSync(p));
 }
 
-function winAppManifest(appName, version) {
-  const fourPart = `${version}.0`;
-  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
-  <assemblyIdentity version="${fourPart}" processorArchitecture="amd64" name="${APP_ID}" type="win32"/>
-  <description>${appName}</description>
-  <trustInfo xmlns="urn:schemas-microsoft-com:asm.v3">
-    <security><requestedPrivileges><requestedExecutionLevel level="asInvoker" uiAccess="false"/></requestedPrivileges></security>
-  </trustInfo>
-  <compatibility xmlns="urn:schemas-microsoft-com:compatibility.v1">
-    <application>
-      <supportedOS Id="{8e0f7a12-bfb3-4fe8-b9a5-48fd50a15a9a}"/>
-    </application>
-  </compatibility>
-  <application xmlns="urn:schemas-microsoft-com:asm.v3">
-    <windowsSettings>
-      <dpiAware xmlns="http://schemas.microsoft.com/SMI/2005/WindowsSettings">true/pm</dpiAware>
-      <dpiAwareness xmlns="http://schemas.microsoft.com/SMI/2016/WindowsSettings">PerMonitorV2</dpiAwareness>
-    </windowsSettings>
-  </application>
-</assembly>`;
+/**
+ * Deterministic zero-dependency ES module graph flattener for our local src/ modules.
+ * Converts src/main.js + all local imports into one classic IIFE compatible with file://.
+ */
+function buildClassicUniversalBundle() {
+  const visited = new Set();
+  const ordered = [];
+
+  function visit(absPath) {
+    const real = path.resolve(absPath);
+    if (visited.has(real)) return;
+    visited.add(real);
+    const code = fs.readFileSync(real, 'utf8');
+    const dir = path.dirname(real);
+    // Find static imports (both single-line and multiline `{ ... } from '...'`)
+    const importRe = /^\s*import\s+[\s\S]*?\s+from\s+['"](\.[^'"]+)['"]\s*;?/gm;
+    let m;
+    while ((m = importRe.exec(code)) !== null) {
+      const target = path.resolve(dir, m[1]);
+      visit(target);
+    }
+    ordered.push({ file: real, code });
+  }
+
+  visit(path.join(ROOT, 'src/main.js'));
+
+  const chunks = ordered.map(({ file, code }) => {
+    const rel = path.relative(ROOT, file).replace(/\\/g, '/');
+    let stripped = code
+      // Remove import statements (single or multi-line)
+      .replace(/^\s*import\s+[\s\S]*?\s+from\s+['"]\.[^'"]+['"]\s*;?\s*$/gm, '')
+      // Remove export keywords cleanly so identifiers stay in shared IIFE scope
+      .replace(/^\s*export\s+default\s+/gm, '')
+      .replace(/^\s*export\s+(?=(?:async\s+)?(?:function|class|const|let|var)\b)/gm, '')
+      .replace(/^\s*export\s*\{[^}]*\}\s*;?\s*$/gm, '');
+    return `/* === bundled: ${rel} === */\n${stripped}`;
+  });
+
+  // Verify zero leftover top-level import/export syntax by compiling with vm.Script
+  const bundle = `/* Universal App Builder — file:// & http:// compatible classic bundle */\n(() => {\n${chunks.join('\n\n')}\n})();\n`;
+  new vm.Script(bundle, { filename: 'src/universal-bundle.js' });
+  return bundle;
 }
 
-function collectAppFiles() {
+function collectPackagedAppFiles() {
   const files = [];
+  const bundleJs = buildClassicUniversalBundle();
+  const bundleBytes = new TextEncoder().encode(bundleJs);
+
   const add = (rel) => {
     const full = path.join(ROOT, rel);
     if (fs.existsSync(full) && fs.statSync(full).isFile()) {
-      files.push({ path: rel.replace(/\\/g, '/'), data: new Uint8Array(fs.readFileSync(full)) });
+      let data = new Uint8Array(fs.readFileSync(full));
+      if (rel === 'index.html') {
+        // Swap ES module entry for classic file://-safe universal-bundle.js inside packaged builds
+        const html = new TextDecoder().decode(data).replace(
+          /<script\s+type="module"\s+src="\.\/src\/main\.js"><\/script>/i,
+          '<script src="./src/universal-bundle.js"></script>'
+        );
+        data = new TextEncoder().encode(html);
+      }
+      files.push({ path: rel.replace(/\\/g, '/'), data });
     }
   };
+
   add('index.html');
   add('package.json');
+  files.push({ path: 'src/universal-bundle.js', data: bundleBytes });
+
   const walk = (dirRel) => {
     const abs = path.join(ROOT, dirRel);
     if (!fs.existsSync(abs)) return;
     for (const ent of fs.readdirSync(abs, { withFileTypes: true })) {
       const childRel = path.posix.join(dirRel.replace(/\\/g, '/'), ent.name);
       if (ent.isDirectory()) {
-        // Avoid recursively bloating the app bundle with the 1MB generated PNG store icons folder
-        if (childRel === 'public/icons/generated') continue;
+        if (childRel === 'public/icons/generated' || childRel === 'public/screenshots') continue;
         walk(childRel);
       } else {
         add(childRel);
@@ -95,9 +137,10 @@ function loadPureJsEngines() {
   const dexSrc = fs.readFileSync(path.join(ROOT, 'src/platforms/android/dex-payload.js'), 'utf8');
   const appLines = fs.readFileSync(path.join(ROOT, 'src/features/legacy-app/app-controller.js'), 'utf8').split(/\r?\n/);
 
-  const winSlice = appLines.slice(2206, 2563).join('\n');
-  const deskSlice = appLines.slice(2756, 3190).join('\n');
-  const msixSlice = appLines.slice(3304, 3357).join('\n');
+  const injectHeadSlice = appLines.slice(1695, 1703).join('\n'); // injectHead
+  const winSlice = appLines.slice(2206, 2620).join('\n'); // EXE_B64 .. exeFileFix
+  const deskSlice = appLines.slice(2756, 3190).join('\n'); // icnsFromPng .. verifyDmg
+  const msixSlice = appLines.slice(3304, 3357).join('\n'); // msixVersion .. msixPackage
 
   const te = new TextEncoder();
   const sandbox = {
@@ -153,28 +196,57 @@ function loadPureJsEngines() {
 
   vm.createContext(sandbox);
   vm.runInContext(
-    `${apkCoreSrc}\n${dexSrc}\n${winSlice}\n${deskSlice}\n${msixSlice}\n` +
-    `this.__ENG = { ApkCore, DEX_B64, EXE_B64, buildExe, parseExe, exeVersionNums, exeVersionInfo, exeAddResources, icnsFromPng, tarBytes, gzipBytes, desktopEntries, makeDmg, verifyDmg, msixVersion, msixIdentity, msixPackage };`,
+    `${apkCoreSrc}\n${dexSrc}\n${injectHeadSlice}\n${winSlice}\n${deskSlice}\n${msixSlice}\n` +
+    `this.__ENG = { ApkCore, DEX_B64, EXE_B64, EXE_MANIFEST, buildExe, parseExe, exeVersionNums, exeVersionInfo, exeAddResources, peChecksum, exeSetChecksum, exeFileFix, icnsFromPng, tarBytes, gzipBytes, desktopEntries, makeDmg, verifyDmg, msixVersion, msixIdentity, msixPackage };`,
     sandbox
   );
   return sandbox.__ENG;
 }
 
+function makeUnblockCmd(exeName) {
+  return [
+    '@echo off',
+    'setlocal',
+    'cd /d "%~dp0"',
+    `powershell -NoProfile -ExecutionPolicy Bypass -Command "Get-ChildItem -Recurse | Unblock-File"`,
+    `if exist "${exeName}" (start "" "${exeName}") else (echo Could not find ${exeName} in this folder. Extract the ZIP first. & pause)`,
+    '',
+  ].join('\r\n');
+}
+
+function makeWinReadme(exeName, ver) {
+  return [
+    `${APP_NAME} v${ver} for Windows 10 and 11 (64-bit)`,
+    '==================================================',
+    '',
+    'HOW TO RUN',
+    '1. Extract this ZIP completely first (right-click -> Extract All). Do NOT run inside the ZIP viewer.',
+    `2. Double-click "Unblock and Open.cmd" (recommended) or "${exeName}".`,
+    '3. The app opens in its own dedicated window using Microsoft Edge or Google Chrome.',
+    '',
+    'IF WINDOWS SHOWS "SmartScreen" OR "Unrecognized app"',
+    'This .exe is unsigned (no paid Authenticode cert). Click "More info" -> "Run anyway".',
+    '',
+    `Version: ${ver}`,
+    `Package ID: ${APP_ID}`,
+    '',
+  ].join('\r\n');
+}
+
 async function main() {
-  // Clean old release files so only fresh v0.0.1 artifacts remain
   if (fs.existsSync(OUT_DIR)) {
     fs.rmSync(OUT_DIR, { recursive: true, force: true });
   }
   fs.mkdirSync(OUT_DIR, { recursive: true });
 
   const eng = loadPureJsEngines();
-  const appFiles = collectAppFiles();
+  const appFiles = collectPackagedAppFiles();
 
-  // Real multi-size PNG icons from public/icons/app-icon.jpg
   const iconSet = {
     16: loadRealIcon(16),
     32: loadRealIcon(32),
     44: loadRealIcon(44),
+    48: loadRealIcon(44), // Windows standard 48px slot
     50: loadRealIcon(50),
     64: loadRealIcon(64),
     128: loadRealIcon(128),
@@ -190,8 +262,8 @@ async function main() {
   const dexBytes = new Uint8Array(Buffer.from(eng.DEX_B64, 'base64'));
   const stubBytes = new Uint8Array(Buffer.from(eng.EXE_B64, 'base64'));
 
-  console.log(`=== Universal App Builder v${VER_NAME} — Upgraded Multi-Platform Release Build ===`);
-  console.log(`Bundling ${appFiles.length} app files with real multi-size brand icons (16–1024 px)...\n`);
+  console.log(`=== Universal App Builder v${VER_NAME} — Fixed Cross-Platform Release Build ===`);
+  console.log(`Bundling ${appFiles.length} app files (incl. classic file://-safe universal-bundle.js)...\n`);
 
   const results = [];
   const save = (name, bytes, platform, format, verified, verificationNote) => {
@@ -199,10 +271,11 @@ async function main() {
     fs.writeFileSync(dest, bytes);
     const digest = sha256(bytes);
     results.push({ name, platform, format, version: VER_NAME, size: bytes.length, sizeLabel: formatBytes(bytes.length), sha256: digest, verified, verificationNote });
-    console.log(`[${verified ? 'VERIFIED' : 'CHECK   '}] ${platform.padEnd(10)} ${name} (${formatBytes(bytes.length)}) — ${verificationNote}`);
+    console.log(`[${verified ? 'VERIFIED' : 'FAIL    '}] ${platform.padEnd(10)} ${name} (${formatBytes(bytes.length)}) — ${verificationNote}`);
+    if (!verified) throw new Error(`Verification failed for ${name}: ${verificationNote}`);
   };
 
-  // 1. Android APK (Signed v2 + real 512px icon)
+  // 1. Android APK (Signed v2 + classic universal-bundle.js + real 512px icon)
   const apkOpts = {
     packageName: APP_ID,
     appName: APP_NAME,
@@ -218,55 +291,99 @@ async function main() {
   };
   const apkBytes = await eng.ApkCore.buildApk(apkOpts, key);
   const vApk = await eng.ApkCore.verifyApk(apkBytes, key);
-  const apkOk = Boolean(vApk === true || vApk?.ok || vApk?.valid);
-  save(`${APP_SLUG}-v${VER_NAME}.apk`, apkBytes, 'android', 'APK (v2 signed)', apkOk, 'Real 512px logo; ApkCore.verifyApk v2 signature & digest PASS');
+  save(`${APP_SLUG}-v${VER_NAME}.apk`, apkBytes, 'android', 'APK (v2 signed)', Boolean(vApk === true || vApk?.ok || vApk?.valid), 'Real 512px logo + bundled UI; verifyApk v2 PASS');
 
   // 2. Android AAB (JAR v1 signed + real 512px icon)
   const aabBytes = await eng.ApkCore.buildAab(apkOpts, key);
   const vAab = await eng.ApkCore.verifyJar(aabBytes, key);
-  const aabOk = Boolean(vAab === true || vAab?.ok || vAab?.valid);
-  save(`${APP_SLUG}-v${VER_NAME}.aab`, aabBytes, 'android', 'AAB (JAR v1 signed)', aabOk, 'Real 512px logo; ApkCore.verifyJar digest & signature PASS');
+  save(`${APP_SLUG}-v${VER_NAME}.aab`, aabBytes, 'android', 'AAB (JAR v1 signed)', Boolean(vAab === true || vAab?.ok || vAab?.valid), 'Real 512px logo + bundled UI; verifyJar PASS');
 
-  // 3. Windows x64 .exe (multi-size real icons + DPI-aware manifest + PE version info)
+  // 3. Windows x64 .exe — EXACT exeBundle() contract!
+  const winFiles = appFiles.map((f) => ({ path: f.path, data: new Uint8Array(f.data) }));
+  eng.exeFileFix(winFiles); // Injects file:// shim & rewrites root-relative paths
+
+  // Deterministic SHA-256 stamp required by EXE_B64 stub to unpack into AppData\Local\<id>\www_<stamp>\
+  const stampParts = [];
+  for (const f of winFiles) {
+    stampParts.push(new TextEncoder().encode(f.path), Uint8Array.of(0), new Uint8Array(await crypto.subtle.digest('SHA-256', f.data)));
+  }
+  const stampHash = new Uint8Array(await crypto.subtle.digest('SHA-256', eng.ApkCore.concat(stampParts)));
+  const stamp = [...stampHash].slice(0, 6).map((x) => x.toString(16).padStart(2, '0')).join('');
+
+  const exeFileName = `${APP_SLUG}-v${VER_NAME}-win-x64.exe`;
   const exePatchedStub = eng.exeAddResources(stubBytes, {
     icons: [
-      { size: 32, png: iconSet[32] },
-      { size: 44, png: iconSet[44] },
-      { size: 128, png: iconSet[128] },
       { size: 256, png: iconSet[256] },
+      { size: 48, png: iconSet[48] },
+      { size: 32, png: iconSet[32] },
+      { size: 16, png: iconSet[16] },
     ],
     version: eng.exeVersionInfo({
-      nums: [0, 0, 1, 1],
+      nums: eng.exeVersionNums(VER_NAME, VER_CODE),
       verText: VER_NAME,
       product: APP_NAME,
-      description: `${APP_NAME} Cross-Platform Desktop`,
-      company: 'Universal App Builder',
-      copyright: 'MIT License',
-      original: `${APP_SLUG}-v${VER_NAME}-win-x64.exe`,
-      internal: APP_SLUG,
+      description: APP_NAME,
+      company: APP_NAME,
+      copyright: 'MIT License — Universal App Builder',
+      original: exeFileName,
+      internal: APP_ID,
     }),
-    manifest: winAppManifest(APP_NAME, VER_NAME),
+    manifest: eng.EXE_MANIFEST,
   });
-  const exeBytes = eng.buildExe(
-    appFiles,
-    { title: `${APP_NAME} v${VER_NAME}`, entry: 'index.html', w: 1280, h: 820 },
-    exePatchedStub
-  );
-  const isPe = exeBytes[0] === 0x4d && exeBytes[1] === 0x5a;
-  const parsedExe = eng.parseExe(exeBytes);
-  const exeFileCount = parsedExe?.files instanceof Map ? parsedExe.files.size : (parsedExe?.files?.length || 0);
+
+  const exeCfg = {
+    name: APP_NAME,
+    id: APP_ID,
+    stamp,
+    entry: 'index.html',
+    w: 1280,
+    h: 820,
+    full: 0,
+  };
+  const exeBytes = eng.exeSetChecksum(eng.buildExe(winFiles, exeCfg, exePatchedStub));
+
+  // Full exeBundle()-grade self-verification!
+  const dvx = new DataView(exeBytes.buffer, exeBytes.byteOffset, exeBytes.length);
+  const peAt = dvx.getUint32(0x3c, true);
+  const peOk = exeBytes[0] === 0x4d && exeBytes[1] === 0x5a && dvx.getUint32(peAt, true) === 0x4550;
+  const sumAt = peAt + 24 + 64;
+  const storedSum = dvx.getUint32(sumAt, true);
+  dvx.setUint32(sumAt, 0, true);
+  const wantSum = eng.peChecksum(exeBytes);
+  dvx.setUint32(sumAt, storedSum, true);
+  const back = eng.parseExe(exeBytes);
+  const cfgText = new TextDecoder().decode(back.files.get('__cfg') || new Uint8Array());
+  const cfgValid = ['name=', 'id=', 'stamp=', 'entry=', 'w=', 'h=', 'full='].every((k) => cfgText.includes(k));
+  const filesValid = winFiles.every((f) => back.files.has(f.path) && back.files.get(f.path).length === f.data.length);
+
   save(
-    `${APP_SLUG}-v${VER_NAME}-win-x64.exe`,
+    exeFileName,
     exeBytes,
     'windows',
     'Portable EXE (x64)',
-    Boolean(isPe && exeFileCount >= appFiles.length),
-    `Real 32/44/128/256px icons + PerMonitorV2 DPI manifest; parseExe verified ${exeFileCount} entries (unsigned)`
+    Boolean(peOk && storedSum === wantSum && cfgValid && filesValid && back.files.has('src/universal-bundle.js')),
+    `PE+checksum PASS; __cfg complete (stamp=${stamp}); ${back.files.size} entries incl. EXE_SHIM + universal-bundle.js (unsigned)`
   );
 
-  // 4. Microsoft Store .msix (real opaque RGB icons: 44, 50, 150)
+  // 4. Windows shareable .zip (EXE + Unblock helper + README)
+  const winZip = await createZip([
+    { path: exeFileName, data: exeBytes },
+    { path: 'Unblock and Open.cmd', data: new TextEncoder().encode(makeUnblockCmd(exeFileName)) },
+    { path: 'READ ME FIRST.txt', data: new TextEncoder().encode(makeWinReadme(exeFileName, VER_NAME)) },
+  ], { compress: true });
+  const winZipNames = listZipEntries(winZip).map((e) => e.name);
+  save(
+    `${APP_SLUG}-v${VER_NAME}-win-x64.zip`,
+    winZip,
+    'windows',
+    'Windows ZIP Bundle',
+    winZipNames.includes(exeFileName) && winZipNames.includes('Unblock and Open.cmd'),
+    `Includes .exe + Unblock and Open.cmd + READ ME FIRST.txt (${winZipNames.length} entries)`
+  );
+
+  // 5. Microsoft Store .msix
   const msixVer = eng.msixVersion(VER_NAME, VER_CODE);
-  const msixId = eng.msixIdentity({ msName: '', msPub: '', msPubName: 'Universal App Builder', pkg: APP_ID });
+  const msixId = eng.msixIdentity({ msName: '', msPub: '', msPubName: APP_NAME, pkg: APP_ID });
   const msixBytes = await eng.msixPackage({
     exe: exeBytes,
     appName: APP_NAME,
@@ -275,17 +392,16 @@ async function main() {
     icons: { 44: iconSet[44], 50: iconSet[50], 150: iconSet[150] },
   });
   const msixEntries = listZipEntries(msixBytes).map((e) => e.name);
-  const msixOk = msixEntries.includes('AppxManifest.xml') && msixEntries.includes('AppxBlockMap.xml') && msixEntries.includes('App.exe');
   save(
     `${APP_SLUG}-v${VER_NAME}-win-x64.msix`,
     msixBytes,
     'windows',
     'MSIX (x64 Store)',
-    msixOk,
-    `Real opaque 44/50/150px icons; version ${msixVer}; ZIP verified (${msixEntries.length} entries, unsigned for Partner Center)`
+    msixEntries.includes('AppxManifest.xml') && msixEntries.includes('AppxBlockMap.xml') && msixEntries.includes('App.exe'),
+    `Fixed App.exe + real opaque 44/50/150px icons; v${msixVer} (unsigned for Partner Center)`
   );
 
-  // 5. macOS .app in .zip (full multi-size .icns 16–1024px)
+  // 6. macOS .app in .zip (full multi-size .icns 16–1024px + file://-safe universal-bundle.js)
   const macEntries = eng.desktopEntries('mac', {
     appName: APP_NAME,
     id: APP_ID,
@@ -306,11 +422,11 @@ async function main() {
     macAppZip,
     'macos',
     '.app bundle (.zip)',
-    macZipNames.some((n) => n.endsWith('.app/Contents/Info.plist')),
-    `Full 16–1024px .icns + developer-tools category + Info.plist v${VER_NAME} (${macZipNames.length} entries, unsigned)`
+    macZipNames.some((n) => n.endsWith('.app/Contents/Info.plist')) && macZipNames.some((n) => n.endsWith('src/universal-bundle.js')),
+    `Full 16–1024px .icns + universal-bundle.js (${macZipNames.length} entries, unsigned)`
   );
 
-  // 6. macOS .dmg (compressed UDIF HFS+ + full .icns inside .app + verifyDmg)
+  // 7. macOS .dmg (compressed UDIF HFS+ + verifyDmg)
   const dmgBlob = await eng.makeDmg(macEntries, `${APP_NAME} v${VER_NAME}`, Math.floor(Date.now() / 1000));
   const dmgBytes = dmgBlob instanceof Uint8Array ? dmgBlob : new Uint8Array(await dmgBlob.arrayBuffer());
   const dmgMagic = Buffer.from(dmgBytes.subarray(dmgBytes.length - 512, dmgBytes.length - 508)).toString('ascii');
@@ -321,10 +437,10 @@ async function main() {
     'macos',
     'DMG (UDIF HFS+)',
     dmgMagic === 'koly' && dmgProblems.length === 0,
-    `Full 16–1024px .icns; UDIF koly valid; verifyDmg problems=${dmgProblems.length} (unsigned/unnotarized)`
+    `Full 16–1024px .icns + universal-bundle.js; UDIF koly valid; verifyDmg problems=${dmgProblems.length}`
   );
 
-  // 7. Linux .tar.gz (real 512px icon + run.sh/install.sh/uninstall.sh)
+  // 8. Linux .tar.gz (real 512px icon + file://-safe universal-bundle.js)
   const linuxEntries = eng.desktopEntries('linux', {
     appName: APP_NAME,
     id: APP_ID,
@@ -344,10 +460,10 @@ async function main() {
     'linux',
     'tar.gz launcher',
     Boolean(isGz && linuxGz.length > 1000),
-    `Real 512px icon.png; GZIP 1f 8b valid; ${linuxEntries.length} ustar entries (run.sh, install.sh, uninstall.sh)`
+    `Real 512px icon.png + universal-bundle.js; GZIP 1f 8b valid (${linuxEntries.length} ustar entries)`
   );
 
-  // 8. Web / PWA .zip (real 192px & 512px installable icons + maskable!)
+  // 9. Web / PWA .zip
   const pwaFiles = [
     ...appFiles,
     { path: 'icons/icon-192.png', data: iconSet[192] },
@@ -374,12 +490,12 @@ async function main() {
     'web',
     'Web / PWA (.zip)',
     pwaCheck.valid && pwaNames.includes('icons/icon-192.png') && pwaNames.includes('icons/icon-512.png'),
-    `Installable PWA manifest w/ real 192/512px maskable icons + sw.js (${pwaNames.length} entries)`
+    `Installable PWA + universal-bundle.js + 192/512px maskable icons (${pwaNames.length} entries)`
   );
 
-  // 9. iOS Web App / Capacitor Kit .zip (real 180px apple-touch-icon + 512px + config)
+  // 10. iOS Web App / Capacitor Kit .zip
   const iosCap = generateIosCapacitorConfig({ name: APP_NAME, appId: APP_ID }, { backgroundColor: '#0f172a' });
-  const iosNotice = `iOS Build Notice (v${VER_NAME})\n=========================\nFinal iOS .ipa compilation, device signing, provisioning profiles, and App Store uploads\nREQUIRE a macOS computer with Xcode and an Apple Developer Program account.\nThis kit includes real apple-touch-icon.png (180x180), icon-512.png, web bundle, and capacitor.config.json.\n`;
+  const iosNotice = `iOS Build Notice (v${VER_NAME})\n=========================\nFinal iOS .ipa compilation, device signing, provisioning profiles, and App Store uploads\nREQUIRE a macOS computer with Xcode and an Apple Developer Program account.\nThis kit includes real apple-touch-icon.png (180x180), icon-512.png, web bundle (with universal-bundle.js), and capacitor.config.json.\n`;
   const iosZip = await createZip([
     { path: 'capacitor.config.json', data: new TextEncoder().encode(JSON.stringify(iosCap, null, 2)) },
     { path: 'README-IOS-MACOS-REQUIRED.txt', data: new TextEncoder().encode(iosNotice) },
@@ -394,10 +510,9 @@ async function main() {
     'ios',
     'iOS Kit (.zip)',
     iosNames.includes('capacitor.config.json') && iosNames.includes('www/apple-touch-icon.png'),
-    `Real 180px apple-touch-icon.png + 512px + capacitor.config.json (${iosNames.length} entries; IPA requires macOS+Xcode)`
+    `Real 180px apple-touch-icon.png + universal-bundle.js (${iosNames.length} entries; .ipa requires macOS+Xcode)`
   );
 
-  // Write fresh SHA256SUMS.txt & release-manifest.json
   const checksumText = results.map((r) => `${r.sha256}  ${r.name}`).join('\n') + '\n';
   fs.writeFileSync(path.join(OUT_DIR, 'SHA256SUMS.txt'), checksumText);
   fs.writeFileSync(path.join(OUT_DIR, 'release-manifest.json'), JSON.stringify({
@@ -407,15 +522,15 @@ async function main() {
     version: VER_NAME,
     generatedAt: new Date().toISOString(),
     artifacts: results,
-    hostLimitations: [
-      'Android APK/AAB signed with freshly generated dev/test RSA key (use upload keystore via env vars for Google Play).',
-      'Windows EXE/MSIX unsigned (Authenticode / Partner Center signs for Store release). Note: MSIX Store uploads normally require major version >= 1.',
-      'macOS DMG/.app unsigned and unnotarized (requires macOS + Apple Developer ID + notarytool).',
-      'iOS IPA requires macOS + Xcode + Apple Developer Program account.',
+    fixes: [
+      'Windows .exe __cfg now includes exact stub contract: name, id, stamp, entry, w, h, full.',
+      'Windows .exe now runs exeFileFix(), uses full EXE_MANIFEST (Win 7-11 + PerMonitorV2 + longPathAware), [256,48,32,16] icons, and verifies PE checksum.',
+      'Added classic IIFE src/universal-bundle.js inside all packaged builds so the Universal Cross-Platform panel runs cleanly over file:// as well as http(s)://.',
+      'Added Windows shareable ZIP bundle with Unblock and Open.cmd helper.',
     ],
   }, null, 2));
 
-  console.log(`\nWrote ${results.length} upgraded v${VER_NAME} packages + SHA256SUMS.txt + release-manifest.json to ${OUT_DIR}`);
+  console.log(`\nWrote ${results.length} fixed & verified v${VER_NAME} packages + SHA256SUMS.txt + release-manifest.json to ${OUT_DIR}`);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

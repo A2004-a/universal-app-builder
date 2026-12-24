@@ -15,7 +15,7 @@ export const UI_PLATFORMS = Object.freeze([
 ]);
 
 const VALID_MODES = new Set(UI_PLATFORMS.map((p) => p.id));
-const STORAGE_KEY = 'uab-ui-platform';
+const UI_PLATFORM_STORAGE_KEY = 'uab-ui-platform';
 
 export function detectHostUiPlatform(nav = globalThis.navigator) {
   const ua = String(nav?.userAgent || '').toLowerCase();
@@ -32,7 +32,7 @@ export function detectHostUiPlatform(nav = globalThis.navigator) {
 
 export function getSavedUiPlatform(storage = globalThis.localStorage) {
   try {
-    const v = storage?.getItem?.(STORAGE_KEY);
+    const v = storage?.getItem?.(UI_PLATFORM_STORAGE_KEY);
     return VALID_MODES.has(v) ? v : 'auto';
   } catch {
     return 'auto';
@@ -56,7 +56,7 @@ export function applyUiPlatform(mode = 'auto', { doc = globalThis.document, nav 
   const meta = UI_PLATFORMS.find((p) => p.id === resolved) || UI_PLATFORMS[1];
 
   if (persist && storage?.setItem) {
-    try { storage.setItem(STORAGE_KEY, safeMode); } catch { /* ignore storage limits */ }
+    try { storage.setItem(UI_PLATFORM_STORAGE_KEY, safeMode); } catch { /* ignore storage limits */ }
   }
 
   if (doc?.documentElement) {
