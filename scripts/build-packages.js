@@ -137,8 +137,6 @@ function collectPackagedAppFiles() {
         if (childRel === 'public/icons/generated' || childRel === 'public/screenshots') continue;
         walk(childRel);
       } else {
-        // header-logo.png (15 KB) replaces the 401 KB app-icon.jpg inside runtime bundles
-        if (childRel === 'public/icons/app-icon.jpg') continue;
         add(childRel);
       }
     }
@@ -603,9 +601,9 @@ async function main() {
     { path: `${appIconDir}/icon-120.png`, data: loadAsset('ios/icon-120.png') },
     { path: `${appIconDir}/icon-152.png`, data: loadAsset('ios/icon-152.png') },
     { path: `${appIconDir}/icon-167.png`, data: loadAsset('ios/icon-167.png') },
-    { path: `${appIconDir}/icon-180.png`, data: loadAsset('ios/icon-180.png') },
-    { path: `${appIconDir}/icon-1024.png`, data: loadAsset('ios/icon-1024.png') },
-    { path: 'www/apple-touch-icon.png', data: loadAsset('ios/icon-180.png') },
+    { path: `${appIconDir}/icon-180.png`, data: iconSet[180] },
+    { path: `${appIconDir}/icon-1024.png`, data: iconSet[1024] },
+    { path: 'www/apple-touch-icon.png', data: iconSet[180] },
     { path: 'www/icon-512.png', data: iconSet[512] },
     ...iosWebFiles.map((f) => ({ path: `www/${f.path}`, data: f.data })),
   ], { compress: true });
