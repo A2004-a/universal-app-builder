@@ -99,6 +99,7 @@ export function mountUniversalPanel(app, mountNode) {
     panelRegistry.classList.toggle('uab-hidden', id !== 'registry');
     if (id === 'history') renderHistory();
     if (id === 'registry') renderRegistry();
+    if (id === 'analyzer' && !lastAnalysis) runProjectAnalysis();
   }
 
   const PLAT_SVGS = {
