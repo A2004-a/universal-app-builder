@@ -14,9 +14,11 @@
  */
 
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import vm from 'node:vm';
+import { execFileSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { exportWebPwa } from '../src/platforms/web/web-exporter.js';
 import { generateIosCapacitorConfig } from '../src/platforms/ios/adapter.js';
@@ -37,18 +39,99 @@ function sha256(bytes) {
   return crypto.createHash('sha256').update(bytes).digest('hex');
 }
 
-function loadRealIcon(size) {
-  const p = path.join(ICON_DIR, `icon-${size}.png`);
-  if (!fs.existsSync(p)) {
-    throw new Error(`Missing generated logo PNG: ${p}`);
-  }
-  return new Uint8Array(fs.readFileSync(p));
+/**
+ * Generate all platform-specific derived icons & DMG background on the fly into a temp
+ * directory from the single master `public/icons/generated/icon-1024.png`.
+ * Keeps the repository free of 20+ redundant derived/duplicate PNG files.
+ */
+function generateDerivedBuildAssets(tmpDir) {
+  const py = `
+import os, sys
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
+
+master_path, out_dir = sys.argv[1], sys.argv[2]
+src = Image.open(master_path).convert('RGB')
+w, h = src.size
+
+# Standard opaque RGB sizes (EXE, MSIX, Android, Linux, PWA, iOS)
+for sz in (16, 32, 44, 48, 50, 64, 120, 128, 150, 152, 167, 180, 192, 256, 512, 1024):
+    im = src if sz == 1024 else src.resize((sz, sz), Image.LANCZOS)
+    im.save(os.path.join(out_dir, f'icon-{sz}.png'), 'PNG', optimize=True)
+
+# Android adaptive safe-zone layer (512x512 opaque RGB, 66% centered cube)
+edge = [src.getpixel((i, 4)) for i in range(0, w, 16)] + [src.getpixel((i, h - 5)) for i in range(0, w, 16)]
+bg = tuple(round(sum(c[k] for c in edge) / len(edge)) for k in range(3))
+layer_size, inner_size = 512, int(round(512 * 0.66))
+android_bg = Image.new('RGB', (layer_size, layer_size), bg)
+inner = src.resize((inner_size, inner_size), Image.LANCZOS)
+feathered = Image.new('L', (inner_size, inner_size), 0)
+ImageDraw.Draw(feathered).rounded_rectangle([12, 12, inner_size - 13, inner_size - 13], radius=int(inner_size * 0.16), fill=255)
+feathered = feathered.filter(ImageFilter.GaussianBlur(radius=9))
+off = (layer_size - inner_size) // 2
+android_bg.paste(inner, (off, off), feathered)
+android_bg.save(os.path.join(out_dir, 'android-icon-layer.png'), 'PNG', optimize=True)
+
+# macOS HIG squircle RGBA icon set (824x824 r=185 inside 1024x1024 + soft shadow)
+mac_dir = os.path.join(out_dir, 'mac-icns')
+os.makedirs(mac_dir, exist_ok=True)
+canvas = Image.new('RGBA', (1024, 1024), (0, 0, 0, 0))
+tx, ty, tw, tr, ss = 100, 100, 824, 185, 2
+mask_hi = Image.new('L', (1024 * ss, 1024 * ss), 0)
+ImageDraw.Draw(mask_hi).rounded_rectangle([tx * ss, ty * ss, (tx + tw) * ss - 1, (ty + tw) * ss - 1], radius=tr * ss, fill=255)
+sq_mask = mask_hi.resize((1024, 1024), Image.LANCZOS)
+sh = Image.new('RGBA', (1024, 1024), (0, 0, 0, 0))
+sh.paste(Image.new('RGBA', (1024, 1024), (0, 0, 0, 105)), (0, 12), sq_mask)
+canvas = Image.alpha_composite(canvas, sh.filter(ImageFilter.GaussianBlur(radius=22)))
+tc = Image.new('RGBA', (1024, 1024), (0, 0, 0, 0))
+tc.paste(src.resize((tw, tw), Image.LANCZOS).convert('RGBA'), (tx, ty))
+rim = Image.new('RGBA', (1024, 1024), (0, 0, 0, 0))
+ImageDraw.Draw(rim).rounded_rectangle([tx + 1, ty + 1, tx + tw - 2, ty + tw - 2], radius=tr - 1, outline=(255, 255, 255, 42), width=2)
+canvas.paste(Image.alpha_composite(tc, rim), (0, 0), sq_mask)
+cur = canvas
+for sz in (1024, 512, 256, 128, 64, 32, 16):
+    if sz < 1024:
+        cur = cur.resize((sz, sz), Image.LANCZOS)
+    cur.save(os.path.join(mac_dir, f'icon-{sz}.png'), 'PNG', optimize=True)
+
+# macOS DMG Finder background (1200x800 @ 144 dpi)
+W, H = 1200, 800
+bg_im = Image.new('RGB', (W, H), (24, 31, 48))
+px = bg_im.load()
+for y in range(H):
+    t = y / (H - 1)
+    col = (int(20 + 14 * (1 - t)), int(25 + 17 * (1 - t)), int(38 + 28 * (1 - t)))
+    for x in range(W):
+        px[x, y] = col
+d = ImageDraw.Draw(bg_im)
+for i in range(6):
+    d.line([(240 + i * 20, 0), (W - 240 - i * 20, 0)], fill=(99, 102, 241), width=1)
+def load_font(paths, size):
+    for fp in paths:
+        if os.path.exists(fp):
+            return ImageFont.truetype(fp, size)
+    return ImageFont.load_default()
+ft = load_font(['C:/Windows/Fonts/segoeuib.ttf', 'C:/Windows/Fonts/arialbd.ttf'], 40)
+fs = load_font(['C:/Windows/Fonts/segoeui.ttf', 'C:/Windows/Fonts/arial.ttf'], 24)
+for text, fnt, y, fill in [
+    ('Drag Universal App Builder to Applications', ft, 108, (241, 245, 249)),
+    ('Then open it from Launchpad or the Applications folder', fs, 166, (148, 163, 184)),
+    ('Universal App Builder  ·  v0.0.1  ·  Right-click -> Open on first launch', fs, 718, (100, 116, 139)),
+]:
+    tb = d.textbbox((0, 0), text, font=fnt)
+    d.text(((W - (tb[2] - tb[0])) // 2, y), text, fill=fill, font=fnt)
+d.line([(484, 340), (696, 340)], fill=(165, 180, 252), width=14)
+d.ellipse([477, 333, 491, 347], fill=(165, 180, 252))
+d.polygon([(678, 298), (736, 340), (678, 382)], fill=(165, 180, 252))
+bg_im.save(os.path.join(out_dir, 'dmg-bg.png'), 'PNG', dpi=(144, 144), optimize=True)
+`;
+  const master = path.join(ICON_DIR, 'icon-1024.png');
+  execFileSync('python', ['-c', py, master, tmpDir], { stdio: 'inherit' });
 }
 
-function loadAsset(relFromIconDir) {
-  const p = path.join(ICON_DIR, relFromIconDir);
+function loadDerived(dir, rel) {
+  const p = path.join(dir, rel);
   if (!fs.existsSync(p)) {
-    throw new Error(`Missing generated asset: ${p}`);
+    throw new Error(`Missing derived build asset: ${p}`);
   }
   return new Uint8Array(fs.readFileSync(p));
 }
@@ -257,24 +340,33 @@ async function main() {
   }
   fs.mkdirSync(OUT_DIR, { recursive: true });
 
-  const eng = loadPureJsEngines();
-  const appFiles = collectPackagedAppFiles();
+  const tmpIconsDir = fs.mkdtempSync(path.join(os.tmpdir(), 'uab-icons-'));
+  try {
+    generateDerivedBuildAssets(tmpIconsDir);
+    const loadRealIcon = (sz) => loadDerived(tmpIconsDir, `icon-${sz}.png`);
+    const loadAsset = (rel) => loadDerived(tmpIconsDir, rel);
 
-  const iconSet = {
-    16: loadRealIcon(16),
-    32: loadRealIcon(32),
-    44: loadRealIcon(44),
-    48: loadRealIcon(48),
-    50: loadRealIcon(50),
-    64: loadRealIcon(64),
-    128: loadRealIcon(128),
-    150: loadRealIcon(150),
-    180: loadRealIcon(180),
-    192: loadRealIcon(192),
-    256: loadRealIcon(256),
-    512: loadRealIcon(512),
-    1024: loadRealIcon(1024),
-  };
+    const eng = loadPureJsEngines();
+    const appFiles = collectPackagedAppFiles();
+
+    const iconSet = {
+      16: loadRealIcon(16),
+      32: loadRealIcon(32),
+      44: loadRealIcon(44),
+      48: loadRealIcon(48),
+      50: loadRealIcon(50),
+      64: loadRealIcon(64),
+      120: loadRealIcon(120),
+      128: loadRealIcon(128),
+      150: loadRealIcon(150),
+      152: loadRealIcon(152),
+      167: loadRealIcon(167),
+      180: loadRealIcon(180),
+      192: loadRealIcon(192),
+      256: loadRealIcon(256),
+      512: loadRealIcon(512),
+      1024: loadRealIcon(1024),
+    };
 
   const key = await eng.ApkCore.generateKey(APP_NAME);
   const dexBytes = new Uint8Array(Buffer.from(eng.DEX_B64, 'base64'));
@@ -598,9 +690,9 @@ async function main() {
     { path: 'capacitor.config.json', data: new TextEncoder().encode(JSON.stringify(iosCap, null, 2)) },
     { path: 'README-IOS-MACOS-REQUIRED.txt', data: new TextEncoder().encode(iosNotice) },
     { path: `${appIconDir}/Contents.json`, data: new TextEncoder().encode(JSON.stringify(iosIconContents, null, 2)) },
-    { path: `${appIconDir}/icon-120.png`, data: loadAsset('ios/icon-120.png') },
-    { path: `${appIconDir}/icon-152.png`, data: loadAsset('ios/icon-152.png') },
-    { path: `${appIconDir}/icon-167.png`, data: loadAsset('ios/icon-167.png') },
+    { path: `${appIconDir}/icon-120.png`, data: iconSet[120] },
+    { path: `${appIconDir}/icon-152.png`, data: iconSet[152] },
+    { path: `${appIconDir}/icon-167.png`, data: iconSet[167] },
     { path: `${appIconDir}/icon-180.png`, data: iconSet[180] },
     { path: `${appIconDir}/icon-1024.png`, data: iconSet[1024] },
     { path: 'www/apple-touch-icon.png', data: iconSet[180] },
@@ -634,7 +726,10 @@ async function main() {
     ],
   }, null, 2));
 
-  console.log(`\nWrote ${results.length} fixed & verified v${VER_NAME} packages + SHA256SUMS.txt + release-manifest.json to ${OUT_DIR}`);
+    console.log(`\nWrote ${results.length} fixed & verified v${VER_NAME} packages + SHA256SUMS.txt + release-manifest.json to ${OUT_DIR}`);
+  } finally {
+    fs.rmSync(tmpIconsDir, { recursive: true, force: true });
+  }
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
