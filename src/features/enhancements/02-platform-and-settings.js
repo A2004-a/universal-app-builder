@@ -445,7 +445,7 @@ const h=await crypto.subtle.digest('SHA-256',await last.b.arrayBuffer());o.textC
 /* === source lines 12715-12720 === */
 addEventListener('load',()=>setTimeout(()=>{const r=[...document.querySelectorAll('button')].find(b=>b.textContent.includes('Run self-test'));if(!r)return;
 const b=r.cloneNode(false);b.removeAttribute('id');b.id='appInfo';b.textContent='Save app info (.txt) for a bug report';b.style.minHeight='44px';
-b.onclick=()=>{const t=['HTML to APK '+window.H2A_VERSION,'Browser: '+navigator.userAgent,'Screen: '+innerWidth+' x '+innerHeight,'Online: '+navigator.onLine,'Signing tools available: '+!!(window.crypto&&crypto.subtle)].join('\n'),a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'text/plain'}));a.download='html-to-apk-info.txt';a.click()};
+b.onclick=()=>{const t=['Universal App Builder '+window.H2A_VERSION,'Browser: '+navigator.userAgent,'Screen: '+innerWidth+' x '+innerHeight,'Online: '+navigator.onLine,'Signing tools available: '+!!(window.crypto&&crypto.subtle)].join('\n'),a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'text/plain'}));a.download='universal-app-builder-info.txt';a.click()};
 r.after(b)},0));
 ;
 /* === source lines 12721-12749 === */

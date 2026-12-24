@@ -102,7 +102,7 @@ function collectPackagedAppFiles() {
         // Swap ES module entry for classic file://-safe universal-bundle.js inside packaged builds
         const html = new TextDecoder().decode(data).replace(
           /<script\s+type="module"\s+src="\.\/src\/main\.js"><\/script>/i,
-          '<script src="./src/universal-bundle.js"></script>'
+          '<script defer src="./src/universal-bundle.js"></script>'
         );
         data = new TextEncoder().encode(html);
       }

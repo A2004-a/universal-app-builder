@@ -26,7 +26,7 @@ catch(e){n.textContent='Could not read this image: '+e.message}}})();
 (function(){var a=document.getElementById('dl');if(!a)return;var b=document.createElement('button');b.type='button';b.id='buildReport';b.className='small';b.style.minHeight='44px';b.textContent='Save build report (.txt)';a.insertAdjacentElement('afterend',b);
 function sync(){b.hidden=!/\.apk$/i.test(a.download||'')||!/^blob:/.test(a.getAttribute('href')||'')}new MutationObserver(sync).observe(a,{attributes:true});sync();
 b.onclick=async function(){try{var file=a.download,u=new Uint8Array(await(await fetch(a.href)).arrayBuffer()),h=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',u))).map(function(x){return x.toString(16).padStart(2,'0')}).join('');
-var t=['HTML to APK build report','File: '+file,'Size: '+u.length+' bytes','SHA-256: '+h,'Saved: '+new Date().toISOString(),''].join('\n'),l=document.createElement('a');l.href=URL.createObjectURL(new Blob([t],{type:'text/plain'}));l.download=file.replace(/\.apk$/i,'')+'-report.txt';l.click()}
+var t=['Universal App Builder build report','File: '+file,'Size: '+u.length+' bytes','SHA-256: '+h,'Saved: '+new Date().toISOString(),''].join('\n'),l=document.createElement('a');l.href=URL.createObjectURL(new Blob([t],{type:'text/plain'}));l.download=file.replace(/\.apk$/i,'')+'-report.txt';l.click()}
 catch(e){b.textContent='Could not read the APK. Build it again.'}}})();
 ;
 /* === source lines 13575-13580 id=v0123 === */

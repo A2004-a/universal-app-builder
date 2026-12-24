@@ -512,7 +512,7 @@ b.onclick=function(){var e=document.getElementById(x[0]),t=e?e.value.trim():'';i
 /* Copy self-test result */
 (()=>{const o=document.getElementById('testOut'),r=document.getElementById('testRes'),b=document.createElement('button');if(!o||!r)return;b.type='button';b.id='testCopy';b.className='small';b.style.minHeight='44px';b.textContent='Copy self-test result';b.hidden=true;o.before(b);
 const sync=()=>{b.hidden=!/passed|failed/i.test(r.textContent);b.textContent='Copy self-test result'};new MutationObserver(sync).observe(r,{childList:true,characterData:true,subtree:true});
-b.onclick=()=>navigator.clipboard.writeText('HTML to APK v'+window.H2A_VERSION+'\n'+r.textContent+'\n'+o.innerText).then(()=>b.textContent='Copied',()=>b.textContent='Copy blocked by browser')})();
+b.onclick=()=>navigator.clipboard.writeText('Universal App Builder v'+window.H2A_VERSION+'\n'+r.textContent+'\n'+o.innerText).then(()=>b.textContent='Copied',()=>b.textContent='Copy blocked by browser')})();
 ;
 /* === source lines 14455-14460 === */
 /* Use 1.0 for a version name that is not numbers */

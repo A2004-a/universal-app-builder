@@ -651,7 +651,30 @@ html body #setCard .setAbout {
   color: var(--muted) !important;
 }
 
-/* ---------- 10. Mobile Header & Compact Refinement ---------- */
+/* ---------- 10. Crisp App Details Top Bar & Guide Hint Polish ---------- */
+@media screen and (min-width: 861px) {
+  html body .row:has(>#projSel) {
+    grid-template-columns: minmax(0, 1fr) 52px !important;
+  }
+
+  html body .row:has(>#projSel) > #projSel {
+    grid-column: 1 / 2 !important;
+  }
+
+  html body .row:has(>#projSel) > #projMore {
+    grid-column: 2 / 3 !important;
+    min-width: 52px !important;
+    padding: 0 !important;
+  }
+}
+
+html body #gpMail + .hint,
+html body #guideDlg .hint {
+  color: var(--warn) !important;
+  font-weight: 500 !important;
+}
+
+/* ---------- 11. Mobile Header & Compact Refinement ---------- */
 @media screen and (max-width: 860px) {
   .uab-hdr-crumb,
   html[data-uab-shell="app"] .uab-canvas::before {
