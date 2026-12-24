@@ -246,7 +246,7 @@ async function main() {
     16: loadRealIcon(16),
     32: loadRealIcon(32),
     44: loadRealIcon(44),
-    48: loadRealIcon(44), // Windows standard 48px slot
+    48: loadRealIcon(48),
     50: loadRealIcon(50),
     64: loadRealIcon(64),
     128: loadRealIcon(128),
