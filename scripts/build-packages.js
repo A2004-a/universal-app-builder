@@ -111,7 +111,12 @@ function collectPackagedAppFiles() {
   };
 
   add('index.html');
+  add('manifest.webmanifest');
+  add('sw.js');
   add('package.json');
+  add('public/icons/generated/icon-180.png');
+  add('public/icons/generated/icon-192.png');
+  add('public/icons/generated/icon-512.png');
   files.push({ path: 'src/universal-bundle.js', data: bundleBytes });
 
   const walk = (dirRel) => {

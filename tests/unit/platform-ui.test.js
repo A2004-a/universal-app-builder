@@ -49,3 +49,29 @@ test('06-platform-ui.css defines styles for all 5 target platforms and safe-area
   assert.ok(css.includes('safe-area-inset-top'));
   assert.ok(css.includes('safe-area-inset-bottom'));
 });
+
+test('Native app shell classifies nested .side sections and PWA assets are valid', () => {
+  const appShell = fs.readFileSync(path.join(ROOT, 'src/core/app-shell.js'), 'utf8');
+  assert.ok(appShell.includes("querySelectorAll('#main section')"), 'Must classify nested #main section elements including inside .side');
+  assert.ok(!appShell.includes("querySelectorAll('#main > section')"), 'Must not restrict classification to direct children only');
+
+  const shellCss = fs.readFileSync(path.join(ROOT, 'src/styles/07-native-app-shell.css'), 'utf8');
+  assert.ok(shellCss.includes('display: contents !important'), 'Must unwrap .side inside focused single-view modes');
+  assert.ok(shellCss.includes('data-uab-view="studio"] #main'), 'Must hide #main entirely on Studio view');
+
+  const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.webmanifest'), 'utf8'));
+  assert.equal(manifest.name, 'Universal App Builder');
+  assert.ok(Array.isArray(manifest.icons) && manifest.icons.length >= 2);
+  for (const ic of manifest.icons) {
+    assert.ok(fs.existsSync(path.join(ROOT, ic.src.replace(/^\.\//, ''))), `Missing manifest icon: ${ic.src}`);
+  }
+
+  const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
+  assert.ok(sw.includes('skip-waiting'));
+  assert.ok(sw.includes('caches.delete'));
+
+  const coreCtrl = fs.readFileSync(path.join(ROOT, 'src/features/enhancements/01-core-controls.js'), 'utf8');
+  assert.ok(!coreCtrl.includes("register('h2a-tool-sw.js')"), 'Must not register missing legacy service worker');
+  assert.ok(coreCtrl.includes("register('./sw.js')"), 'Must register real ./sw.js service worker');
+  assert.ok(coreCtrl.includes('Universal App Builder'));
+});

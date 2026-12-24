@@ -333,8 +333,8 @@ new MutationObserver(u).observe(e,{childList:true});u()})();
   var h=document.head;
   function add(rel,href){var e=document.createElement('link');e.rel=rel;e.href=href;h.appendChild(e)}
   function meta(n,c){var m=document.createElement('meta');m.name=n;m.content=c;h.appendChild(m)}
-  add('manifest','manifest.webmanifest'); add('apple-touch-icon','icons/apple-touch-icon.png');
-  meta('mobile-web-app-capable','yes'); meta('apple-mobile-web-app-title','HTML to APK');
+  add('manifest','manifest.webmanifest'); add('apple-touch-icon','./public/icons/generated/icon-180.png');
+  meta('mobile-web-app-capable','yes'); meta('apple-mobile-web-app-title','Universal App Builder');
   /* a small message with one button; also used by the Install button on iPhone and iPad */
   window.h2aNote=function(msg,label,fn){
     var t=document.getElementById('h2aUpd');
@@ -348,7 +348,7 @@ new MutationObserver(u).observe(e,{childList:true});u()})();
   function ready(w){window.h2aNote('A new version is ready.','Reload',function(){asked=true;try{w.postMessage('skip-waiting')}catch(e){location.reload()}})}
   navigator.serviceWorker.addEventListener('controllerchange',function(){if(!hadCtl){hadCtl=true;return}if(asked)location.reload()});
   addEventListener('load',function(){
-    navigator.serviceWorker.register('h2a-tool-sw.js').then(function(reg){
+    navigator.serviceWorker.register('./sw.js').then(function(reg){
       if(reg.waiting&&navigator.serviceWorker.controller)ready(reg.waiting);
       reg.addEventListener('updatefound',function(){var n=reg.installing;if(!n)return;n.addEventListener('statechange',function(){if(n.state==='installed'&&navigator.serviceWorker.controller)ready(n)})});
       document.addEventListener('visibilitychange',function(){if(!document.hidden)reg.update().catch(function(){})});

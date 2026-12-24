@@ -5,6 +5,52 @@
    - Zero backdrop-filter blur, zero animation lag, 100% existing controls preserved
    ========================================================================== */
 
+/* ---------- Shared Focused-View Rules (all viewports) ---------- */
+/* Unwrap .side visually inside focused single-view modes without touching DOM structure */
+html[data-uab-shell="app"]:not([data-uab-view="all"]) #main > .side {
+  display: contents !important;
+}
+
+/* Default-hide non-matching sections across nested containers (including inside .side) */
+html[data-uab-shell="app"][data-uab-view="files"] #main section:not([data-uab-view="files"]),
+html[data-uab-shell="app"][data-uab-view="details"] #main section:not([data-uab-view="details"]),
+html[data-uab-shell="app"][data-uab-view="key"] #main section:not([data-uab-view="key"]),
+html[data-uab-shell="app"][data-uab-view="build"] #main section:not([data-uab-view="build"]),
+html[data-uab-shell="app"][data-uab-view="studio"] #main {
+  display: none !important;
+}
+
+/* Guarantee the active single view is ALWAYS visible (overrides legacy mobile data-tab rules) */
+html[data-uab-shell="app"][data-uab-view="files"] #main section[data-uab-view="files"],
+html[data-uab-shell="app"][data-uab-view="details"] #main section[data-uab-view="details"],
+html[data-uab-shell="app"][data-uab-view="key"] #main section[data-uab-view="key"],
+html[data-uab-shell="app"][data-uab-view="build"] #main section[data-uab-view="build"],
+html[data-uab-shell="app"][data-uab-view="all"] #main section:not([data-uab-view="promo"]):not([hidden]) {
+  display: block !important;
+}
+
+/* Show #universalBuilderRoot only on Studio & All Views */
+html[data-uab-shell="app"][data-uab-view="files"] #universalBuilderRoot,
+html[data-uab-shell="app"][data-uab-view="details"] #universalBuilderRoot,
+html[data-uab-shell="app"][data-uab-view="key"] #universalBuilderRoot,
+html[data-uab-shell="app"][data-uab-view="build"] #universalBuilderRoot {
+  display: none !important;
+}
+
+/* Keep focused views crisp by hiding legacy mobile duplicate settings/onboarding chrome */
+html[data-uab-shell="app"]:not([data-uab-view="all"]) #coach,
+html[data-uab-shell="app"]:not([data-uab-view="all"]) #uiJump,
+html[data-uab-shell="app"]:not([data-uab-view="all"]) #tabTitle,
+html[data-uab-shell="app"]:not([data-uab-view="all"]) #setCard,
+html[data-uab-shell="app"]:not([data-uab-view="all"]) #viewerWarn {
+  display: none !important;
+}
+
+/* Hide legacy extra spacing inside single-view mode */
+html[data-uab-shell="app"]:not([data-uab-view="all"]) #main section {
+  margin-top: 0 !important;
+}
+
 /* ---------- Desktop App Frame ---------- */
 @media screen and (min-width: 861px) {
   html[data-uab-shell="app"],
@@ -147,15 +193,65 @@
     overscroll-behavior: contain;
   }
 
-  .uab-canvas #main > section {
-    margin-top: 6px;
-  }
-
   .uab-canvas > #main {
     max-width: 1040px;
     margin: 0 auto;
     padding: 0 !important;
-    display: block !important;
+    display: block;
+  }
+
+  html[data-uab-shell="app"][data-uab-view="all"] .uab-canvas > #main {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 18px !important;
+  }
+
+  html[data-uab-shell="app"][data-uab-view="all"] #main > .side {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 18px !important;
+  }
+
+  /* Reset legacy 2-column grid positioning inside All Views so #newProj never stretches vertically */
+  html[data-uab-shell="app"][data-uab-view="all"] #newProj {
+    grid-column: auto !important;
+    grid-row: auto !important;
+    align-self: flex-start !important;
+    width: auto !important;
+    min-height: 46px !important;
+    height: auto !important;
+    padding: 0 22px !important;
+    margin: 0 !important;
+  }
+
+  html[data-uab-shell="app"][data-uab-view="all"] #uiJump {
+    grid-column: auto !important;
+    grid-row: auto !important;
+    position: static !important;
+    width: 100% !important;
+    margin: 0 !important;
+    flex-wrap: wrap !important;
+  }
+
+  html[data-uab-shell="app"][data-uab-view="all"] #main section {
+    grid-column: auto !important;
+    grid-row: auto !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+    box-sizing: border-box !important;
+  }
+
+  html[data-uab-shell="app"][data-uab-view="all"] #coach {
+    max-width: 1040px;
+    margin: 0 auto 14px !important;
+  }
+
+  /* Visually match disabled state for #buildBtn on desktop as well as mobile */
+  html[data-uab-shell="app"] #buildBtn:disabled {
+    opacity: 0.55 !important;
+    cursor: not-allowed !important;
+    box-shadow: none !important;
   }
 
   .uab-canvas > #universalBuilderRoot {
@@ -164,10 +260,15 @@
     padding: 0 !important;
   }
 
+  html[data-uab-shell="app"][data-uab-view="all"] .uab-canvas > #universalBuilderRoot {
+    margin-top: 18px !important;
+  }
+
   /* Hide redundant mobile floating/legacy tab bar on desktop app shell */
   html[data-uab-shell="app"] .uab-bottom-nav,
   html[data-uab-shell="app"] #tabBar,
-  html[data-uab-shell="app"] #fab {
+  html[data-uab-shell="app"] #fab,
+  html[data-uab-shell="app"]:not([data-uab-view="all"]) #newProj {
     display: none !important;
   }
 
@@ -176,40 +277,14 @@
     border-radius: 6px;
   }
 
-  html[data-uab-shell="app"][data-ui-platform="windows"] .uab-rail-btn.is-active {
-    position: relative;
-  }
-
   /* macOS rounded pill sidebar accents */
   html[data-uab-shell="app"][data-ui-platform="macos"] .uab-rail-btn {
     border-radius: 10px;
   }
 
-  /* Focused single-view desktop workspace (zero clutter!) */
-  html[data-uab-shell="app"][data-uab-view="files"] #main > section:not([data-uab-view="files"]),
-  html[data-uab-shell="app"][data-uab-view="details"] #main > section:not([data-uab-view="details"]),
-  html[data-uab-shell="app"][data-uab-view="key"] #main > section:not([data-uab-view="key"]),
-  html[data-uab-shell="app"][data-uab-view="build"] #main > section:not([data-uab-view="build"]),
-  html[data-uab-shell="app"][data-uab-view="studio"] #main > section {
-    display: none !important;
-  }
-
-  html[data-uab-shell="app"][data-uab-view="files"] #universalBuilderRoot,
-  html[data-uab-shell="app"][data-uab-view="details"] #universalBuilderRoot,
-  html[data-uab-shell="app"][data-uab-view="key"] #universalBuilderRoot,
-  html[data-uab-shell="app"][data-uab-view="build"] #universalBuilderRoot {
-    display: none !important;
-  }
-
-  /* Hide legacy top onboarding strip when inside single focused desktop view to look like a real app */
-  html[data-uab-shell="app"]:not([data-uab-view="all"]) #coach,
-  html[data-uab-shell="app"]:not([data-uab-view="all"]) #newProj,
-  html[data-uab-shell="app"]:not([data-uab-view="all"]) #uiJump {
-    display: none !important;
-  }
-
-  html[data-uab-shell="app"][data-uab-view="all"] #main > section {
-    margin-bottom: 18px;
+  /* Linux Adwaita sidebar accents */
+  html[data-uab-shell="app"][data-ui-platform="linux"] .uab-rail-btn {
+    border-radius: 8px;
   }
 }
 
@@ -220,12 +295,114 @@
   }
 
   .uab-canvas {
-    padding-bottom: max(92px, calc(76px + env(safe-area-inset-bottom)));
+    padding: 10px 10px max(92px, calc(76px + env(safe-area-inset-bottom)));
   }
 
-  /* Hide legacy duplicate mobile tabBar so our unified 5-tab app bar shines */
-  html[data-uab-shell="app"] #tabBar {
+  html[data-uab-shell="app"] .uab-canvas > #main {
+    padding-top: 0 !important;
+    padding-bottom: 14px !important;
+    gap: 12px;
+  }
+
+  html[data-uab-shell="app"][data-uab-view="all"] #main > .side {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  html[data-uab-shell="app"][data-uab-view="all"] #universalBuilderRoot {
+    margin-top: 14px !important;
+  }
+
+  html[data-uab-shell="app"][data-uab-view="studio"] #universalBuilderRoot {
+    margin-top: 0 !important;
+    padding: 0 !important;
+  }
+
+  /* Hide + New project on non-file focused views so mobile screens stay clean */
+  html[data-uab-shell="app"][data-uab-view="details"] #newProj,
+  html[data-uab-shell="app"][data-uab-view="key"] #newProj,
+  html[data-uab-shell="app"][data-uab-view="build"] #newProj,
+  html[data-uab-shell="app"][data-uab-view="studio"] #newProj {
     display: none !important;
+  }
+
+  /* Hide legacy duplicate mobile tabBar & scroll FAB so our unified 5-tab app bar shines */
+  html[data-uab-shell="app"] #tabBar,
+  html[data-uab-shell="app"]:not([data-uab-view="all"]) #fab {
+    display: none !important;
+  }
+
+  /* Compact mobile header so title NEVER overlaps Install / A+ buttons */
+  html[data-uab-shell="app"] body > header {
+    display: flex !important;
+    align-items: center !important;
+    gap: 8px !important;
+    padding: 8px 10px !important;
+    flex-wrap: nowrap !important;
+  }
+
+  html[data-uab-shell="app"] body > header .logo {
+    flex: 0 0 34px !important;
+    width: 34px !important;
+    height: 34px !important;
+  }
+
+  html[data-uab-shell="app"] body > header .ttl {
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+    overflow: hidden !important;
+  }
+
+  html[data-uab-shell="app"] body > header .ttl h1 {
+    font-size: clamp(0.95rem, 4.3vw, 1.18rem) !important;
+    line-height: 1.15 !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    margin: 0 !important;
+  }
+
+  html[data-uab-shell="app"] body > header .sp {
+    display: none !important;
+  }
+
+  html[data-uab-shell="app"] body > header button {
+    flex: 0 0 auto !important;
+    min-height: 36px !important;
+    padding: 0 10px !important;
+    font-size: 0.78rem !important;
+    border-radius: 999px !important;
+    white-space: nowrap !important;
+  }
+
+  /* Wrap platform switcher pills neatly on phones so Android & iOS are never clipped */
+  html[data-uab-shell="app"] .uab-plat-pills {
+    flex-wrap: wrap !important;
+    overflow-x: visible !important;
+    gap: 6px !important;
+  }
+
+  html[data-uab-shell="app"] .uab-plat-pill {
+    min-height: 36px !important;
+    padding: 5px 11px !important;
+    font-size: 0.78rem !important;
+  }
+
+  /* Wrap Studio sub-tabs neatly on narrow screens so no label is clipped */
+  html[data-uab-shell="app"] .uab-tabs {
+    flex-wrap: wrap !important;
+    overflow-x: visible !important;
+    gap: 6px !important;
+  }
+
+  html[data-uab-shell="app"] .uab-tab {
+    flex: 1 1 calc(50% - 6px) !important;
+    min-height: 40px !important;
+    padding: 6px 10px !important;
+    font-size: 0.82rem !important;
+    text-align: center;
+    justify-content: center;
   }
 
   .uab-bottom-nav {
@@ -279,27 +456,5 @@
   /* Android pill indicator on active bottom tab */
   html[data-ui-platform="android"] .uab-bottom-btn.is-active {
     border-radius: 999px;
-  }
-
-  /* Focused single-view mobile app screen */
-  html[data-uab-shell="app"][data-uab-view="files"] #main > section:not([data-uab-view="files"]),
-  html[data-uab-shell="app"][data-uab-view="details"] #main > section:not([data-uab-view="details"]),
-  html[data-uab-shell="app"][data-uab-view="key"] #main > section:not([data-uab-view="key"]),
-  html[data-uab-shell="app"][data-uab-view="build"] #main > section:not([data-uab-view="build"]),
-  html[data-uab-shell="app"][data-uab-view="studio"] #main > section {
-    display: none !important;
-  }
-
-  html[data-uab-shell="app"][data-uab-view="files"] #universalBuilderRoot,
-  html[data-uab-shell="app"][data-uab-view="details"] #universalBuilderRoot,
-  html[data-uab-shell="app"][data-uab-view="key"] #universalBuilderRoot,
-  html[data-uab-shell="app"][data-uab-view="build"] #universalBuilderRoot {
-    display: none !important;
-  }
-
-  html[data-uab-shell="app"]:not([data-uab-view="all"]) #coach,
-  html[data-uab-shell="app"]:not([data-uab-view="all"]) #uiJump,
-  html[data-uab-shell="app"]:not([data-uab-view="all"]) #fab {
-    display: none !important;
   }
 }

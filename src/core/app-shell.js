@@ -22,7 +22,7 @@ export const APP_VIEWS = Object.freeze([
 const VALID_VIEWS = new Set(APP_VIEWS.map((v) => v.id));
 
 function classifySections(doc) {
-  const sections = [...doc.querySelectorAll('#main > section')];
+  const sections = [...doc.querySelectorAll('#main section')];
   const mapped = [];
   for (const sec of sections) {
     if (sec.id === 'promo') {
@@ -42,6 +42,8 @@ function classifySections(doc) {
 
     mapped.push(sec.dataset.uabView);
   }
+  const sideEl = doc.querySelector('#main > .side');
+  if (sideEl) sideEl.dataset.uabSide = 'true';
   const uabRoot = doc.getElementById('universalBuilderRoot');
   if (uabRoot) uabRoot.dataset.uabView = 'studio';
   return mapped;
@@ -100,7 +102,10 @@ export function mountNativeAppShell({ doc = globalThis.document, storage = globa
     if (focusTop) {
       const canvas = doc.getElementById('uabCanvas');
       if (canvas) canvas.scrollTop = 0;
-      else doc.documentElement.scrollTop = 0;
+      if (typeof globalThis.scrollTo === 'function') {
+        try { globalThis.scrollTo(0, 0); } catch { /* ignore */ }
+      }
+      if (doc.documentElement) doc.documentElement.scrollTop = 0;
     }
     app?.events?.emit('shell:view-changed', { view: next });
   }
@@ -152,8 +157,10 @@ export function mountNativeAppShell({ doc = globalThis.document, storage = globa
   rail.appendChild(railNav);
   rail.appendChild(railFooter);
 
-  // Move mainEl + uabRoot cleanly into the app canvas (preserving ALL DOM IDs & event listeners!)
+  // Move mainEl + coach + uabRoot cleanly into the app canvas (preserving ALL DOM IDs & event listeners!)
+  const coachEl = doc.getElementById('coach');
   mainEl.parentNode.insertBefore(shell, mainEl);
+  if (coachEl && coachEl.parentNode !== mainEl) canvas.appendChild(coachEl);
   canvas.appendChild(mainEl);
   if (uabRoot) canvas.appendChild(uabRoot);
   shell.appendChild(rail);
@@ -194,6 +201,8 @@ export function mountNativeAppShell({ doc = globalThis.document, storage = globa
   doc.addEventListener('click', (e) => {
     const target = e.target?.closest?.('#coachAlt, #coachBtn, #promoStart');
     if (target) setView('files', { focusTop: true });
+    const featBtn = e.target?.closest?.('#featBtn');
+    if (featBtn) setView('all', { focusTop: true });
   }, { passive: true });
 
   setView(activeView, { persist: false });
