@@ -31,8 +31,41 @@ export function readLegacyUiContext() {
   const files = rawFiles.map((f) => ({
     path: f.path || f.name || 'index.html',
     data: f.data instanceof Uint8Array ? f.data : toBytes(f.data || ''),
-    size: f.data ? f.data.length : 0,
+    size: typeof f.size === 'number' ? f.size : f.data ? f.data.length : 0,
   }));
+  return buildContext(doc, val, checked, files);
+}
+
+/**
+ * Async variant that resolves lazy legacy file descriptors (`{ path, size, get() }`)
+ * so Project Analyzer, SBOM export, and Studio builds always receive REAL file bytes.
+ */
+export async function readLegacyUiContextAsync() {
+  const doc = globalThis.document;
+  const val = (id, fallback = '') => doc?.getElementById(id)?.value?.trim() || fallback;
+  const checked = (id) => Boolean(doc?.getElementById(id)?.checked);
+  const rawFiles = getLegacyFiles();
+  const files = await Promise.all(
+    rawFiles.map(async (f) => {
+      let bytes;
+      if (f.data instanceof Uint8Array) bytes = f.data;
+      else if (typeof f.get === 'function') {
+        const loaded = await f.get();
+        bytes = loaded instanceof Uint8Array ? loaded : loaded instanceof ArrayBuffer ? new Uint8Array(loaded) : toBytes(loaded || '');
+      } else {
+        bytes = toBytes(f.data || '');
+      }
+      return {
+        path: f.path || f.name || 'index.html',
+        data: bytes,
+        size: bytes.length,
+      };
+    })
+  );
+  return buildContext(doc, val, checked, files);
+}
+
+function buildContext(doc, val, checked, files) {
   const appName = val('appName', 'My App');
   const appId = val('pkg', 'com.example.myapp');
   const versionName = val('verName', '1.0.0');

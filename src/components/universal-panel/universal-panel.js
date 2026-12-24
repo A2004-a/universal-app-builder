@@ -4,7 +4,7 @@
  */
 
 import { analyzeProject } from '../../services/validation-service/project-analyzer.js';
-import { readLegacyUiContext, loadFilesIntoLegacyApp } from '../../services/build-service/build-service.js';
+import { readLegacyUiContext, readLegacyUiContextAsync, loadFilesIntoLegacyApp } from '../../services/build-service/build-service.js';
 import { downloadBytes } from '../../services/file-service/file-service.js';
 import { createBuildReport, buildChecksumList } from '../../services/export-service/export-service.js';
 import { generateCycloneDxSbom } from '../../services/export-service/artifact-store.js';
@@ -178,7 +178,7 @@ export function mountUniversalPanel(app, mountNode) {
   }
 
   async function runWebPwaQuickExport() {
-    const ctx = readLegacyUiContext();
+    const ctx = await readLegacyUiContextAsync();
     if (!ctx.project.files.length) {
       appendLog('No project files loaded yet. Import an HTML file or click "Try an example" above first.');
       statusEl.textContent = 'Load project files first';
@@ -203,7 +203,7 @@ export function mountUniversalPanel(app, mountNode) {
   }
 
   async function runSelectedBuilds(mode = 'default') {
-    const ctx = readLegacyUiContext();
+    const ctx = await readLegacyUiContextAsync();
     if (!ctx.project.files.length) {
       appendLog('No project files loaded yet. Import an HTML file, folder, or ZIP above first.');
       statusEl.textContent = 'Load project files first';
@@ -248,8 +248,8 @@ export function mountUniversalPanel(app, mountNode) {
     appendLog('Exported universal-build-report.json.');
   }
 
-  function downloadSbom() {
-    const ctx = readLegacyUiContext();
+  async function downloadSbom() {
+    const ctx = await readLegacyUiContextAsync();
     const pkgFile = ctx.project.files.find((f) => f.path.toLowerCase() === 'package.json');
     let pkgJson = null;
     if (pkgFile?.data) {
@@ -260,12 +260,12 @@ export function mountUniversalPanel(app, mountNode) {
     appendLog(`Exported CycloneDX 1.5 SBOM (${sbom.components.length} component(s)).`);
   }
 
-  function exportAiDiagnostic() {
+  async function exportAiDiagnostic() {
     const ok = globalThis.confirm
       ? globalThis.confirm('Create a secret-redacted diagnostic JSON file locally? No data is sent to any external server.')
       : false;
     if (!ok) return;
-    const ctx = readLegacyUiContext();
+    const ctx = await readLegacyUiContextAsync();
     const bundle = buildAiDiagnosticBundle({
       project: ctx.project,
       analysis: lastAnalysis,
@@ -276,8 +276,8 @@ export function mountUniversalPanel(app, mountNode) {
     appendLog('Exported redacted AI diagnostic bundle (kept locally).');
   }
 
-  function runProjectAnalysis() {
-    const ctx = readLegacyUiContext();
+  async function runProjectAnalysis() {
+    const ctx = await readLegacyUiContextAsync();
     lastAnalysis = analyzeProject(ctx.project.files, {
       name: ctx.project.name,
       appId: ctx.project.appId,

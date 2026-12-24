@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { getLegacyFiles, readLegacyUiContext } from '../../src/services/build-service/build-service.js';
+import { getLegacyFiles, readLegacyUiContext, readLegacyUiContextAsync } from '../../src/services/build-service/build-service.js';
 import {
   mapManifestOrientation,
   resolveEntryPath,
@@ -82,4 +82,19 @@ test('exportWebPwa preserves CSS content strings containing /* and uses real res
   assert.ok(cssText.includes('/* keep me */'));
   assert.equal(cssText.includes('/* remove me */'), false);
   assert.equal(res.verify().valid, true);
+});
+
+test('readLegacyUiContextAsync resolves lazy H2A_files get() descriptors to real bytes', async () => {
+  const prevFiles = globalThis.H2A_files;
+  try {
+    const html = new TextEncoder().encode('<!doctype html><meta name="viewport" content="width=device-width"><h1>Hi</h1>');
+    globalThis.H2A_files = () => [{ path: 'index.html', size: html.length, get: async () => html }];
+    const ctx = await readLegacyUiContextAsync();
+    assert.equal(ctx.project.files.length, 1);
+    assert.equal(ctx.project.files[0].size, html.length);
+    assert.ok(new TextDecoder().decode(ctx.project.files[0].data).includes('viewport'));
+  } finally {
+    if (prevFiles === undefined) delete globalThis.H2A_files;
+    else globalThis.H2A_files = prevFiles;
+  }
 });

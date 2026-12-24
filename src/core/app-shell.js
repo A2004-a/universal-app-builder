@@ -264,14 +264,126 @@ export function mountNativeAppShell({ doc = globalThis.document, storage = globa
   );
   doc.body.appendChild(statusBar);
 
-  // Keep live sidebar project summary synced on user edits (zero polling timers!)
-  const syncDebounced = () => {
+  // Keep live sidebar project summary synced on user edits & file load actions (zero polling timers!)
+  const syncDebounced = (delay = 90) => {
     if (syncWorkspaceChrome._t) clearTimeout(syncWorkspaceChrome._t);
-    syncWorkspaceChrome._t = setTimeout(syncWorkspaceChrome, 80);
+    syncWorkspaceChrome._t = setTimeout(syncWorkspaceChrome, delay);
   };
-  doc.addEventListener('input', syncDebounced, { passive: true });
-  doc.addEventListener('change', syncDebounced, { passive: true });
-  app?.events?.on?.('ui:platform-changed', syncDebounced);
+  doc.addEventListener('input', () => syncDebounced(80), { passive: true });
+  doc.addEventListener('change', () => syncDebounced(180), { passive: true });
+  doc.addEventListener('click', (e) => {
+    if (e.target?.closest?.('#exampleBtn, #clearBtn, #feSave, #projNew, #projDup, #projDel, #pasteBtn, #promoStart')) {
+      syncDebounced(350);
+    }
+  }, { passive: true });
+  app?.events?.on?.('ui:platform-changed', () => syncDebounced(50));
+
+  // ---------- Instant Command Palette (Ctrl+K / Cmd+K) ----------
+  const cmdOverlay = makeEl('div', { id: 'uabCmdOverlay', class: 'uab-cmd-overlay', hidden: true, role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Command palette' });
+  const cmdBox = makeEl('div', { class: 'uab-cmd-box' });
+  const cmdInput = makeEl('input', { type: 'text', id: 'uabCmdInput', class: 'uab-cmd-input', placeholder: 'Type a command or jump to view…', autocomplete: 'off', 'aria-label': 'Search commands' });
+  const cmdList = makeEl('div', { class: 'uab-cmd-list', role: 'listbox' });
+  cmdBox.appendChild(cmdInput);
+  cmdBox.appendChild(cmdList);
+  cmdBox.appendChild(makeEl('div', { class: 'uab-cmd-foot' }, '↑↓ Navigate · Enter Run · Esc Close'));
+  cmdOverlay.appendChild(cmdBox);
+  doc.body.appendChild(cmdOverlay);
+
+  const cmdActions = [
+    ...APP_VIEWS.map((v) => ({ group: 'Views', label: `Go to ${v.label}`, hint: `Alt+${v.shortcut}`, run: () => setView(v.id, { focusTop: true }) })),
+    { group: 'Actions', label: 'Load example project (Tap Counter)', hint: 'Files', run: () => { setView('files', { focusTop: true }); doc.getElementById('exampleBtn')?.click(); syncDebounced(450); } },
+    { group: 'Actions', label: 'Build Android APK', hint: 'Build', run: () => { setView('build', { focusTop: true }); const b = doc.getElementById('buildBtn'); if (b && !b.disabled) b.click(); } },
+    { group: 'Actions', label: 'Run Project Analyzer', hint: 'Studio', run: () => { setView('studio', { focusTop: true }); app?.panel?.runProjectAnalysis?.(); } },
+    { group: 'Actions', label: 'Export Web / PWA (.zip)', hint: 'Studio', run: () => { setView('studio', { focusTop: true }); app?.panel?.runWebPwaQuickExport?.(); } },
+    { group: 'Appearance', label: 'Toggle Light / Dark theme', hint: 'Theme', run: () => doc.getElementById('themeBtn')?.click() },
+    { group: 'Appearance', label: 'Open Guide & Publishing Help', hint: 'Docs', run: () => doc.getElementById('guideBtn')?.click() },
+    ...['windows', 'macos', 'linux', 'android', 'ios', 'auto'].map((m) => ({
+      group: 'Platform UI',
+      label: `Switch interface style: ${m === 'macos' ? 'macOS' : m === 'ios' ? 'iOS' : m.charAt(0).toUpperCase() + m.slice(1)}`,
+      hint: 'Style',
+      run: () => doc.querySelector(`.uab-plat-pill[data-ui-mode="${m}"]`)?.click(),
+    })),
+  ];
+
+  let cmdVisible = [];
+  let cmdIdx = 0;
+
+  function renderCmdList() {
+    const q = cmdInput.value.trim().toLowerCase();
+    cmdVisible = q
+      ? cmdActions.filter((a) => `${a.group} ${a.label} ${a.hint}`.toLowerCase().includes(q))
+      : cmdActions;
+    if (cmdIdx >= cmdVisible.length) cmdIdx = 0;
+    cmdList.innerHTML = '';
+    if (!cmdVisible.length) {
+      cmdList.appendChild(makeEl('div', { class: 'uab-cmd-empty' }, 'No matching commands'));
+      return;
+    }
+    cmdVisible.forEach((item, i) => {
+      const row = makeEl(
+        'button',
+        {
+          type: 'button',
+          role: 'option',
+          class: `uab-cmd-item${i === cmdIdx ? ' is-selected' : ''}`,
+          'aria-selected': i === cmdIdx ? 'true' : 'false',
+          onclick: () => { closeCmd(); item.run(); },
+        },
+        makeEl('span', { class: 'uab-cmd-lbl' }, item.label),
+        makeEl('span', { class: 'uab-cmd-hint' }, item.hint)
+      );
+      cmdList.appendChild(row);
+    });
+  }
+
+  function openCmd() {
+    cmdOverlay.hidden = false;
+    cmdInput.value = '';
+    cmdIdx = 0;
+    renderCmdList();
+    setTimeout(() => cmdInput.focus(), 10);
+  }
+
+  function closeCmd() {
+    cmdOverlay.hidden = true;
+  }
+
+  cmdOverlay.addEventListener('click', (e) => {
+    if (e.target === cmdOverlay) closeCmd();
+  });
+  cmdInput.addEventListener('input', () => {
+    cmdIdx = 0;
+    renderCmdList();
+  });
+  cmdInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') { e.preventDefault(); closeCmd(); }
+    else if (e.key === 'ArrowDown') { e.preventDefault(); cmdIdx = (cmdIdx + 1) % Math.max(1, cmdVisible.length); renderCmdList(); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); cmdIdx = (cmdIdx - 1 + Math.max(1, cmdVisible.length)) % Math.max(1, cmdVisible.length); renderCmdList(); }
+    else if (e.key === 'Enter' && cmdVisible[cmdIdx]) { e.preventDefault(); const pick = cmdVisible[cmdIdx]; closeCmd(); pick.run(); }
+  });
+
+  // Add subtle Command trigger pill inside desktop top header bar (before Guide)
+  const headerEl = doc.querySelector('body > header');
+  const guideBtn = doc.getElementById('guideBtn');
+  if (headerEl && !doc.getElementById('uabCmdBtn')) {
+    const cmdBtn = makeEl(
+      'button',
+      { type: 'button', id: 'uabCmdBtn', class: 'uab-cmd-trigger', title: 'Quick Command Palette (Ctrl+K)', onclick: openCmd },
+      makeEl('span', {}, 'Commands'),
+      makeEl('kbd', {}, 'Ctrl K')
+    );
+    if (guideBtn && guideBtn.parentNode === headerEl) headerEl.insertBefore(cmdBtn, guideBtn);
+    else headerEl.appendChild(cmdBtn);
+  }
+
+  // Global Ctrl+K / Cmd+K shortcut
+  doc.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+      e.preventDefault();
+      if (cmdOverlay.hidden) openCmd();
+      else closeCmd();
+    }
+  });
 
   // Compact native bottom navigation bar for Android / iOS / narrow viewports
   const bottomNav = makeEl('nav', { id: 'uabBottomNav', class: 'uab-bottom-nav', 'aria-label': 'Mobile app navigation' });

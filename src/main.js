@@ -18,6 +18,7 @@ function boot() {
 
   const mountNode = document.getElementById('universalBuilderRoot');
   const panel = mountUniversalPanel(app, mountNode);
+  app.panel = panel;
   const shell = mountNativeAppShell({ app });
   app.shell = shell;
 
