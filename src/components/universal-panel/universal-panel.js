@@ -512,6 +512,7 @@ export function mountUniversalPanel(app, mountNode) {
   setUiPlatformMode(activeUiMode);
 
   function jumpToLegacyButton(id, label) {
+    app.shell?.setView?.('build', { focusTop: false });
     const target = document.getElementById(id);
     if (!target) {
       appendLog(`Control #${id} not found.`);

@@ -44,7 +44,9 @@ export function validateProject() {
     'src/styles/04-ui-theme.css',
     'src/styles/05-universal-builder.css',
     'src/styles/06-platform-ui.css',
+    'src/styles/07-native-app-shell.css',
     'src/core/platform-ui.js',
+    'src/core/app-shell.js',
     'build/android/capacitor.config.json',
     'build/windows/electron-builder.json',
     'build/macos/electron-builder.json',
@@ -94,7 +96,7 @@ export function validateProject() {
   }
 
   // Check for accidental stray HTML <style> or </style> inside CSS modules
-  for (const css of ['01-base.css', '02-layout-patches.css', '03-enhancements.css', '04-ui-theme.css', '05-universal-builder.css', '06-platform-ui.css']) {
+  for (const css of ['01-base.css', '02-layout-patches.css', '03-enhancements.css', '04-ui-theme.css', '05-universal-builder.css', '06-platform-ui.css', '07-native-app-shell.css']) {
     const full = path.join(ROOT, 'src/styles', css);
     if (!fs.existsSync(full)) continue;
     const text = fs.readFileSync(full, 'utf8');

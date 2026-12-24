@@ -6,6 +6,7 @@ import { createUniversalApp } from './app.js';
 import { mountUniversalPanel } from './components/universal-panel/universal-panel.js';
 import { bindKeyboardShortcuts } from './hooks/lifecycle.js';
 import { applyUiPlatform, getSavedUiPlatform } from './core/platform-ui.js';
+import { mountNativeAppShell } from './core/app-shell.js';
 
 function boot() {
   const savedMode = getSavedUiPlatform();
@@ -17,13 +18,15 @@ function boot() {
 
   const mountNode = document.getElementById('universalBuilderRoot');
   const panel = mountUniversalPanel(app, mountNode);
+  const shell = mountNativeAppShell({ app });
+  app.shell = shell;
 
   bindKeyboardShortcuts([
-    { alt: true, key: 'u', run: () => panel?.focus() },
-    { alt: true, key: 'a', run: () => panel?.runProjectAnalysis() },
+    { alt: true, key: 'u', run: () => { shell?.setView('studio', { focusTop: true }); panel?.focus(); } },
+    { alt: true, key: 'a', run: () => { shell?.setView('studio', { focusTop: true }); panel?.runProjectAnalysis(); } },
   ]);
 
-  app.events.emit('app:ready', { version: app.version, uiPlatform: uiState.resolved });
+  app.events.emit('app:ready', { version: app.version, uiPlatform: uiState.resolved, view: shell?.getView() });
 }
 
 if (document.readyState === 'loading') {
