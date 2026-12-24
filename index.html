@@ -28,7 +28,7 @@
 <a class="skip" href="#main">Skip to main content</a>
 
 <header>
-  <div class="logo" aria-hidden="true"><img src="./public/icons/app-icon.jpg" alt="Universal App Builder" width="38" height="38" style="display:block;width:100%;height:100%;object-fit:cover"></div>
+  <div class="logo" aria-hidden="true"><img src="./public/icons/header-logo.png" alt="Universal App Builder" width="38" height="38" decoding="async" fetchpriority="high" style="display:block;width:100%;height:100%;object-fit:cover"></div>
   <div class="ttl"><h1>Universal App Builder</h1><p>Turn HTML, CSS and JS into Android, Windows, macOS, Linux, iOS and Web/PWA apps. Runs in your browser, even offline.</p></div>
   <div class="sp"></div>
   <span class="net" id="netChip" role="status" aria-live="polite" hidden></span>
@@ -511,19 +511,19 @@
   <!-- Universal Cross-Platform Builder Mount (added in modular architecture) -->
   <div id="universalBuilderRoot" aria-label="Universal Cross-Platform App Builder"></div>
 
-  <!-- Extracted Core Engine & Application Modules (exact deterministic load order) -->
-  <script src="./src/core/bootstrap/early-body.js"></script>
-  <script src="./src/platforms/android/apk-core.js"></script>
-  <script src="./src/platforms/android/dex-payload.js"></script>
-  <script src="./src/features/legacy-app/app-controller.js"></script>
+  <!-- Extracted Core Engine & Application Modules (exact deterministic load order, non-blocking defer) -->
+  <script defer src="./src/core/bootstrap/early-body.js"></script>
+  <script defer src="./src/platforms/android/apk-core.js"></script>
+  <script defer src="./src/platforms/android/dex-payload.js"></script>
+  <script defer src="./src/features/legacy-app/app-controller.js"></script>
 
   <!-- Preserved Incremental Feature & UI Enhancement Layers -->
-  <script src="./src/features/enhancements/01-core-controls.js"></script>
-  <script src="./src/features/enhancements/02-platform-and-settings.js"></script>
-  <script src="./src/features/enhancements/03-store-and-builds.js"></script>
-  <script src="./src/features/enhancements/04-mcp-and-agent-kit.js"></script>
-  <script src="./src/features/enhancements/05-studio-and-self-test.js"></script>
-  <script src="./src/features/enhancements/06-quality-and-ui-passes.js"></script>
+  <script defer src="./src/features/enhancements/01-core-controls.js"></script>
+  <script defer src="./src/features/enhancements/02-platform-and-settings.js"></script>
+  <script defer src="./src/features/enhancements/03-store-and-builds.js"></script>
+  <script defer src="./src/features/enhancements/04-mcp-and-agent-kit.js"></script>
+  <script defer src="./src/features/enhancements/05-studio-and-self-test.js"></script>
+  <script defer src="./src/features/enhancements/06-quality-and-ui-passes.js"></script>
 
   <!-- Modular ES6 Universal Builder Architecture -->
   <script type="module" src="./src/main.js"></script>

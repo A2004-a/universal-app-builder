@@ -123,6 +123,8 @@ function collectPackagedAppFiles() {
         if (childRel === 'public/icons/generated' || childRel === 'public/screenshots') continue;
         walk(childRel);
       } else {
+        // header-logo.png (15 KB) replaces the 401 KB app-icon.jpg inside runtime bundles
+        if (childRel === 'public/icons/app-icon.jpg') continue;
         add(childRel);
       }
     }

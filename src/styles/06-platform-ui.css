@@ -80,15 +80,27 @@
   border-color: #4f7df3;
 }
 
-/* Global zero-jank rendering & scroll containment */
+/* Global zero-jank rendering, instant taps & scroll containment */
+button,
+label.btn,
+a,
+summary,
+.uab-btn,
+.uab-tab,
+.uab-plat-pill,
+.uab-target-chip {
+  touch-action: manipulation;
+}
+
 main section,
 #universalBuilderRoot {
   contain: layout style;
 }
 
+main section:nth-of-type(n+4),
 #universalBuilderRoot {
   content-visibility: auto;
-  contain-intrinsic-size: auto 640px;
+  contain-intrinsic-size: auto 520px;
 }
 
 .uab-console {

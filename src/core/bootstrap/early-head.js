@@ -7,10 +7,15 @@ try{if(top!==self){var fo=false;try{fo=!!top.location.href}catch(e){}if(!fo){add
   window.__uabPerfPatched = true;
 
   var activeUntil = Date.now() + 4000;
+  var scrollingUntil = 0;
   function markActive(){ activeUntil = Date.now() + 3000; }
+  function markScrolling(){ scrollingUntil = Date.now() + 320; }
   ['pointerdown','click','input','change','keyup','drop','focusin'].forEach(function(ev){
     document.addEventListener(ev, markActive, { capture: true, passive: true });
   });
+  window.addEventListener('scroll', markScrolling, { passive: true });
+  window.addEventListener('wheel', markScrolling, { passive: true });
+  window.addEventListener('touchmove', markScrolling, { passive: true });
 
   // 1. Default scroll/wheel/touchmove listeners to passive when options omitted (smooth 60-120fps scrolling)
   var origAdd = EventTarget.prototype.addEventListener;
@@ -46,11 +51,14 @@ try{if(top!==self){var fo=false;try{fo=!!top.location.href}catch(e){}if(!fo){add
     timers.set(id, state);
     function schedule(){
       if (!state.alive) return;
-      var idle = Date.now() > activeUntil && !isBuilding();
-      var wait = document.hidden ? Math.max(ms, 10000) : (idle && ms <= 1500 ? Math.max(ms, 2500) : ms);
+      var now = Date.now();
+      var idle = now > activeUntil && !isBuilding();
+      var wait = document.hidden
+        ? Math.max(ms, 10000)
+        : (now < scrollingUntil ? 400 : (idle && ms <= 1500 ? Math.max(ms, 2500) : ms));
       state.timer = setTimeout(function(){
         if (!state.alive) return;
-        if (!document.hidden) {
+        if (!document.hidden && Date.now() >= scrollingUntil) {
           try { fn.apply(window, extra); } catch (e) { console.error(e); }
         }
         schedule();
