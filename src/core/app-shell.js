@@ -97,6 +97,30 @@ export function mountNativeAppShell({ doc = globalThis.document, storage = globa
   const railBtns = [];
   const bottomBtns = [];
 
+  const viewHeaderTitle = makeEl('h2', { id: 'uabViewTitle', class: 'uab-vh-title' }, 'Files');
+  const viewHeaderDesc = makeEl('p', { id: 'uabViewDesc', class: 'uab-vh-desc' }, 'Import HTML, folders, ZIP or paste code');
+  const viewHeaderMeta = makeEl('span', { id: 'uabViewMeta', class: 'uab-vh-meta' }, 'No files loaded');
+  const statusViewEl = makeEl('span', { id: 'uabStatusView', class: 'uab-sb-item' }, 'Files');
+  const statusPlatEl = makeEl('span', { id: 'uabStatusPlat', class: 'uab-sb-item' }, 'Windows');
+  const projNameEl = makeEl('div', { id: 'uabProjName', class: 'uab-pc-name' }, 'My Web App');
+  const projPkgEl = makeEl('div', { id: 'uabProjPkg', class: 'uab-pc-pkg' }, 'com.example.mywebapp');
+  const projMetaEl = makeEl('div', { id: 'uabProjMeta', class: 'uab-pc-meta' }, 'v0.0.1 · 0 files');
+
+  function syncWorkspaceChrome() {
+    const appName = doc.getElementById('appName')?.value?.trim() || 'My Web App';
+    const pkg = doc.getElementById('pkg')?.value?.trim() || 'com.example.mywebapp';
+    const ver = doc.getElementById('verName')?.value?.trim() || app?.version || '0.0.1';
+    const fileTxt = doc.getElementById('fileSum')?.textContent?.trim() || 'No files yet';
+    const plat = doc.documentElement.dataset.uiPlatform || 'windows';
+    const platMap = { windows: 'Windows Fluent', macos: 'macOS HIG', linux: 'Linux Adwaita', android: 'Android M3', ios: 'iOS HIG' };
+
+    projNameEl.textContent = appName;
+    projPkgEl.textContent = pkg;
+    projMetaEl.textContent = `v${ver} · ${fileTxt}`;
+    viewHeaderMeta.textContent = fileTxt;
+    statusPlatEl.textContent = platMap[plat] || plat;
+  }
+
   function setView(viewId, { persist = true, focusTop = false } = {}) {
     const next = VALID_VIEWS.has(viewId) ? viewId : 'files';
     activeView = next;
@@ -104,6 +128,10 @@ export function mountNativeAppShell({ doc = globalThis.document, storage = globa
     if (persist && storage?.setItem) {
       try { storage.setItem(VIEW_STORAGE_KEY, next); } catch { /* ignore */ }
     }
+    const meta = APP_VIEWS.find((v) => v.id === next) || APP_VIEWS[0];
+    viewHeaderTitle.textContent = next === 'all' ? 'All Views' : next === 'key' ? 'Signing Key' : next === 'details' ? 'App Details' : next === 'build' ? 'Build Pipeline' : next === 'studio' ? 'Cross-Platform Studio' : 'Project Files';
+    viewHeaderDesc.textContent = meta.desc;
+    statusViewEl.textContent = meta.label;
     for (const b of railBtns) {
       const isActive = b.dataset.view === next;
       b.setAttribute('aria-current', isActive ? 'page' : 'false');
@@ -114,6 +142,7 @@ export function mountNativeAppShell({ doc = globalThis.document, storage = globa
       b.setAttribute('aria-current', isActive ? 'page' : 'false');
       b.classList.toggle('is-active', isActive);
     }
+    syncWorkspaceChrome();
     if (focusTop) {
       const canvas = doc.getElementById('uabCanvas');
       if (canvas) canvas.scrollTop = 0;
@@ -141,9 +170,12 @@ export function mountNativeAppShell({ doc = globalThis.document, storage = globa
     makeEl('span', { class: 'uab-rail-brand' }, 'Navigation'),
     makeEl('span', { class: 'uab-rail-ver' }, `v${app?.version || '0.0.1'}`)
   );
+  // Sidebar navigation grouped cleanly (Workflow + Platform)
   const railNav = makeEl('nav', { class: 'uab-rail-nav', 'aria-label': 'App views' });
-
-  for (const v of APP_VIEWS) {
+  APP_VIEWS.forEach((v, idx) => {
+    if (idx === 4) {
+      railNav.appendChild(makeEl('div', { class: 'uab-rail-sep', role: 'separator' }));
+    }
     const icoSpan = makeEl('span', { class: 'uab-rail-ico', 'aria-hidden': 'true' });
     icoSpan.appendChild(createNavIcon(doc, v.icon, 16));
     const btn = makeEl(
@@ -161,27 +193,85 @@ export function mountNativeAppShell({ doc = globalThis.document, storage = globa
     );
     railBtns.push(btn);
     railNav.appendChild(btn);
-  }
+  });
+
+  const projCard = makeEl(
+    'button',
+    {
+      type: 'button',
+      id: 'uabProjCard',
+      class: 'uab-proj-card',
+      title: 'Jump to App Details',
+      onclick: () => setView('details', { focusTop: true }),
+    },
+    projNameEl,
+    projPkgEl,
+    projMetaEl
+  );
 
   const railFooter = makeEl(
     'div',
     { class: 'uab-rail-footer' },
-    makeEl('div', { class: 'uab-rail-status' }, makeEl('span', { class: 'uab-rail-dot', 'aria-hidden': 'true' }), 'Ready · Offline-first'),
-    makeEl('div', { class: 'uab-rail-hint' }, 'Alt+1–5 switch · Alt+0 all')
+    projCard,
+    makeEl('div', { class: 'uab-rail-status' }, makeEl('span', { class: 'uab-rail-dot', 'aria-hidden': 'true' }), 'Ready · Offline-first')
   );
 
   rail.appendChild(railTop);
   rail.appendChild(railNav);
   rail.appendChild(railFooter);
 
+  // Clean modern desktop view header bar right inside #uabCanvas
+  const viewHeader = makeEl(
+    'div',
+    { id: 'uabViewHeader', class: 'uab-view-header' },
+    makeEl('div', { class: 'uab-vh-left' }, viewHeaderTitle, viewHeaderDesc),
+    makeEl(
+      'div',
+      { class: 'uab-vh-right' },
+      viewHeaderMeta,
+      makeEl('button', { type: 'button', class: 'uab-vh-cta', onclick: () => setView('studio', { focusTop: true }) }, 'Studio'),
+      makeEl('button', { type: 'button', class: 'uab-vh-cta primary', onclick: () => setView('build', { focusTop: true }) }, 'Build')
+    )
+  );
+
   // Move mainEl + coach + uabRoot cleanly into the app canvas (preserving ALL DOM IDs & event listeners!)
   const coachEl = doc.getElementById('coach');
   mainEl.parentNode.insertBefore(shell, mainEl);
+  canvas.appendChild(viewHeader);
   if (coachEl && coachEl.parentNode !== mainEl) canvas.appendChild(coachEl);
   canvas.appendChild(mainEl);
   if (uabRoot) canvas.appendChild(uabRoot);
   shell.appendChild(rail);
   shell.appendChild(canvas);
+
+  // Slim desktop status bar (VS Code / Cursor aesthetic, hidden on mobile)
+  const statusBar = makeEl(
+    'footer',
+    { id: 'uabStatusBar', class: 'uab-status-bar', 'aria-label': 'Workspace status' },
+    makeEl(
+      'div',
+      { class: 'uab-sb-group' },
+      makeEl('span', { class: 'uab-sb-item ok' }, makeEl('span', { class: 'uab-sb-dot', 'aria-hidden': 'true' }), 'Offline Engine Ready'),
+      statusPlatEl
+    ),
+    makeEl(
+      'div',
+      { class: 'uab-sb-group' },
+      statusViewEl,
+      makeEl('span', { class: 'uab-sb-item' }, `v${app?.version || '0.0.1'}`),
+      makeEl('span', { class: 'uab-sb-item muted' }, 'Alt+1–5')
+    )
+  );
+  doc.body.appendChild(statusBar);
+
+  // Keep live sidebar project summary synced on user edits (zero polling timers!)
+  const syncDebounced = () => {
+    if (syncWorkspaceChrome._t) clearTimeout(syncWorkspaceChrome._t);
+    syncWorkspaceChrome._t = setTimeout(syncWorkspaceChrome, 80);
+  };
+  doc.addEventListener('input', syncDebounced, { passive: true });
+  doc.addEventListener('change', syncDebounced, { passive: true });
+  app?.events?.on?.('ui:platform-changed', syncDebounced);
 
   // Compact native bottom navigation bar for Android / iOS / narrow viewports
   const bottomNav = makeEl('nav', { id: 'uabBottomNav', class: 'uab-bottom-nav', 'aria-label': 'Mobile app navigation' });
