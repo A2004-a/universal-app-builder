@@ -57,8 +57,8 @@ export function createDefaultFeatureRegistry(app) {
   reg.register({ id: 'project-import', name: 'Project Import (Single HTML, Multi-File, ZIP)', category: 'projects', status: 'available', source: 'builtin' });
   reg.register({ id: 'project-analyzer', name: 'Automatic Project & Framework Analyzer', category: 'intelligence', status: 'available', source: 'builtin' });
   reg.register({ id: 'templates', name: 'Starter Project Templates', category: 'projects', status: 'available', source: 'builtin', check: () => ({ status: app?.templates?.list().length ? 'available' : 'unavailable' }) });
-  reg.register({ id: 'html-editor', name: 'Inline File Editor & Markdown/TS Converter', category: 'editor', status: hasDom() ? 'available' : 'partial', notes: hasDom() ? 'Available via #fedit and #langBox' : 'Requires browser UI' });
-  reg.register({ id: 'device-preview', name: 'Live Sandboxed Device Preview', category: 'testing', status: hasDom() ? 'available' : 'partial', notes: hasDom() ? 'Available via #pvBox' : 'Requires browser UI' });
+  reg.register({ id: 'html-editor', name: 'Inline File Editor & Markdown/TS Converter', category: 'editor', status: hasDom() ? 'available' : 'partial', notes: hasDom() ? 'Built-in file editor with Markdown & TypeScript support' : 'Requires browser UI' });
+  reg.register({ id: 'device-preview', name: 'Live Sandboxed Device Preview', category: 'testing', status: hasDom() ? 'available' : 'partial', notes: hasDom() ? 'Built-in responsive phone, tablet & desktop preview' : 'Requires browser UI' });
   reg.register({ id: 'icon-editor', name: 'Icon Editor & Store Graphics Generator', category: 'assets', status: hasDom() ? 'available' : 'partial', notes: 'Canvas-based generator in browser UI' });
   reg.register({ id: 'signing-keys', name: 'Signing Key Manager & Secret Guard', category: 'security', status: 'available', source: 'builtin' });
   reg.register({ id: 'build-engine', name: '7-Stage Universal Build Engine', category: 'build', status: 'available', source: 'builtin' });
@@ -70,7 +70,7 @@ export function createDefaultFeatureRegistry(app) {
   reg.register({ id: 'linux-builtin', name: 'Linux .tar.gz App Builder', category: 'platform', status: hasDom() ? 'available' : 'config-only', notes: 'AppImage/DEB/RPM/Flatpak/Snap require Linux/Docker' });
   reg.register({ id: 'ios-kit', name: 'iOS Web App & Xcode Kit Generator', category: 'platform', status: 'config-only', notes: 'Final IPA signing & App Store builds require macOS + Xcode + Apple Developer account' });
   reg.register({ id: 'mcp-agent-kit', name: 'Embedded MCP Server & Playwright Agent Kit', category: 'automation', status: hasDom() ? 'available' : 'partial', notes: 'Downloadable from Settings > Developer tools' });
-  reg.register({ id: 'browser-self-test', name: 'Embedded Browser Self-Test Suite', category: 'qa', status: hasDom() ? 'available' : 'partial', notes: 'Run via #testBtn inside browser UI' });
+  reg.register({ id: 'browser-self-test', name: 'Embedded Browser Self-Test Suite', category: 'qa', status: hasDom() ? 'available' : 'partial', notes: 'Run inside Build Pipeline > Self-test' });
   reg.register({ id: 'state-store', name: 'Reactive State Store (Undo/Redo)', category: 'core', status: 'available', source: 'builtin' });
   reg.register({ id: 'logger', name: 'Structured Redacting Logger', category: 'core', status: 'available', source: 'builtin' });
   reg.register({ id: 'security-guard', name: 'Path Traversal & Process Guard', category: 'security', status: 'available', source: 'builtin' });

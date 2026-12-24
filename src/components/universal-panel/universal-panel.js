@@ -468,26 +468,104 @@ export function mountUniversalPanel(app, mountNode) {
     }
     panelRegistry.appendChild(tplGrid);
 
-    panelRegistry.appendChild(el('h3', {}, 'Live Feature Registry'));
     const list = app.features ? await app.features.listAll() : [];
-    const table = el('table', { class: 'uab-table' });
-    table.appendChild(el('thead', {}, el('tr', {}, el('th', {}, 'Capability'), el('th', {}, 'Category'), el('th', {}, 'Status'), el('th', {}, 'Notes'))));
+    const availCount = list.filter((f) => f.status === 'available' || f.status === 'ready').length;
+    const cfgCount = list.filter((f) => f.status === 'config-only').length;
+    const categories = ['all', ...new Set(list.map((f) => f.category || 'general'))];
+    const fmtStatus = (s) => (s === 'config-only' ? 'Config only' : s === 'available' ? 'Available' : s === 'partial' ? 'Partial' : s === 'unavailable' ? 'Unavailable' : s);
+
+    const regHead = el(
+      'div',
+      { class: 'uab-reg-head' },
+      el('h3', { style: 'margin:0' }, 'Live Feature Registry'),
+      el(
+        'div',
+        { class: 'uab-reg-stats' },
+        el('span', { class: 'uab-cat-pill' }, `${list.length} total`),
+        el('span', { class: 'uab-status-pill' }, el('span', { class: 'uab-pill-dot' }), `${availCount} available`),
+        cfgCount ? el('span', { class: 'uab-status-pill warn' }, el('span', { class: 'uab-pill-dot' }), `${cfgCount} config only`) : null
+      )
+    );
+
+    let activeCat = 'all';
+    const searchInput = el('input', {
+      type: 'search',
+      class: 'uab-reg-search',
+      placeholder: 'Filter capabilities, categories, or notes…',
+      'aria-label': 'Filter capabilities',
+    });
+    const chipWrap = el('div', { class: 'uab-reg-chips', role: 'group', 'aria-label': 'Filter by category' });
+    const chipBtns = [];
+    const tableWrap = el('div', { class: 'uab-table-wrap' });
     const tbody = el('tbody', {});
-    for (const f of list) {
-      const ok = f.status === 'available' || f.status === 'ready';
-      tbody.appendChild(
-        el(
-          'tr',
-          {},
-          el('td', {}, f.name),
-          el('td', {}, f.category),
-          el('td', {}, el('span', { class: `uab-status-pill${ok ? '' : ' warn'}` }, f.status.toUpperCase())),
-          el('td', {}, f.notes || '—')
-        )
-      );
+    const table = el(
+      'table',
+      { class: 'uab-table' },
+      el('thead', {}, el('tr', {}, el('th', {}, 'Capability'), el('th', {}, 'Category'), el('th', {}, 'Status'), el('th', {}, 'Notes'))),
+      tbody
+    );
+    tableWrap.appendChild(table);
+
+    function drawRows() {
+      const q = searchInput.value.trim().toLowerCase();
+      const filtered = list.filter((f) => {
+        if (activeCat !== 'all' && f.category !== activeCat) return false;
+        if (q && !`${f.name} ${f.category} ${f.status} ${f.notes || ''}`.toLowerCase().includes(q)) return false;
+        return true;
+      });
+      tbody.innerHTML = '';
+      if (!filtered.length) {
+        tbody.appendChild(
+          el('tr', {}, el('td', { colspan: '4', class: 'uab-reg-empty' }, 'No capabilities match your filter.'))
+        );
+        return;
+      }
+      for (const f of filtered) {
+        const ok = f.status === 'available' || f.status === 'ready';
+        const isErr = f.status === 'unavailable';
+        tbody.appendChild(
+          el(
+            'tr',
+            {},
+            el('td', { class: 'uab-col-cap' }, f.name),
+            el('td', { class: 'uab-col-cat' }, el('span', { class: 'uab-cat-pill' }, f.category)),
+            el('td', { class: 'uab-col-stat' }, el('span', { class: `uab-status-pill${ok ? '' : isErr ? ' err' : ' warn'}` }, el('span', { class: 'uab-pill-dot' }), fmtStatus(f.status))),
+            el('td', { class: 'uab-col-notes' }, f.notes || 'Ready out of the box')
+          )
+        );
+      }
     }
-    table.appendChild(tbody);
-    panelRegistry.appendChild(table);
+
+    for (const cat of categories) {
+      const btn = el(
+        'button',
+        {
+          type: 'button',
+          class: `uab-reg-chip${cat === 'all' ? ' is-active' : ''}`,
+          'aria-pressed': cat === 'all' ? 'true' : 'false',
+          onclick: () => {
+            activeCat = cat;
+            chipBtns.forEach((b) => {
+              const on = b.dataset.cat === cat;
+              b.classList.toggle('is-active', on);
+              b.setAttribute('aria-pressed', on ? 'true' : 'false');
+            });
+            drawRows();
+          },
+          'data-cat': cat,
+        },
+        cat === 'all' ? 'All' : cat === 'qa' ? 'QA' : cat.charAt(0).toUpperCase() + cat.slice(1)
+      );
+      chipBtns.push(btn);
+      chipWrap.appendChild(btn);
+    }
+
+    searchInput.addEventListener('input', drawRows);
+    drawRows();
+
+    panelRegistry.appendChild(regHead);
+    panelRegistry.appendChild(el('div', { class: 'uab-reg-toolbar' }, searchInput, chipWrap));
+    panelRegistry.appendChild(tableWrap);
   }
 
   const tabs = [

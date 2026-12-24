@@ -272,12 +272,12 @@ html body .uab-table tbody tr:hover td {
 .uab-status-pill {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 2px 8px;
+  gap: 6px;
+  padding: 3px 9px;
   border-radius: 999px;
-  font-size: 0.68rem;
-  font-weight: 650;
-  letter-spacing: 0.03em;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
   background: var(--ok-soft);
   color: var(--ok);
   border: 1px solid color-mix(in srgb, var(--ok) 25%, transparent);
@@ -287,7 +287,127 @@ html body .uab-table tbody tr:hover td {
 .uab-status-pill.warn {
   background: var(--warn-soft);
   color: var(--warn);
-  border-color: color-mix(in srgb, var(--warn) 25%, transparent);
+  border-color: color-mix(in srgb, var(--warn) 28%, transparent);
+}
+
+.uab-status-pill.err {
+  background: var(--err-soft);
+  color: var(--err);
+  border-color: color-mix(in srgb, var(--err) 28%, transparent);
+}
+
+.uab-pill-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  flex-shrink: 0;
+}
+
+.uab-cat-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 6px;
+  font-size: 0.72rem;
+  font-weight: 550;
+  color: var(--text-2);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  white-space: nowrap;
+}
+
+.uab-reg-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 22px 0 12px;
+}
+
+.uab-reg-stats {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.uab-reg-toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.uab-reg-search {
+  width: 100%;
+  max-width: 360px;
+  min-height: 36px !important;
+  padding: 6px 12px !important;
+  border-radius: 8px !important;
+  border: 1px solid var(--line-strong) !important;
+  background: var(--panel2) !important;
+  color: var(--text) !important;
+  font-size: 0.82rem !important;
+}
+
+.uab-reg-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.uab-reg-chip {
+  min-height: 28px !important;
+  padding: 3px 10px !important;
+  border-radius: 999px !important;
+  border: 1px solid var(--line) !important;
+  background: transparent !important;
+  color: var(--muted) !important;
+  font-size: 0.74rem !important;
+  font-weight: 550 !important;
+  box-shadow: none !important;
+  cursor: pointer;
+}
+
+.uab-reg-chip:hover {
+  color: var(--text) !important;
+  border-color: var(--line-strong) !important;
+}
+
+.uab-reg-chip.is-active {
+  background: var(--accent-soft) !important;
+  color: var(--accent-text) !important;
+  border-color: color-mix(in srgb, var(--accent) 30%, transparent) !important;
+  font-weight: 600 !important;
+}
+
+.uab-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  border-radius: 10px;
+}
+
+.uab-col-cap {
+  min-width: 240px;
+}
+
+.uab-col-stat,
+.uab-col-cat {
+  width: 1%;
+  white-space: nowrap;
+}
+
+.uab-col-notes {
+  color: var(--muted) !important;
+  font-size: 0.79rem !important;
+}
+
+.uab-reg-empty {
+  text-align: center !important;
+  padding: 24px 16px !important;
+  color: var(--muted) !important;
 }
 
 /* ---------- 6. Modern Linear/iOS Toggle Switches & Option Category Polish ---------- */
