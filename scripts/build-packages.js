@@ -234,10 +234,15 @@ function loadPureJsEngines() {
   const dexSrc = fs.readFileSync(path.join(ROOT, 'src/platforms/android/dex-payload.js'), 'utf8');
   const appLines = fs.readFileSync(path.join(ROOT, 'src/features/legacy-app/app-controller.js'), 'utf8').split(/\r?\n/);
 
+  const icnsIdx = appLines.findIndex((l) => /^function icnsFromPng\(/.test(l));
+  const msixStart = appLines.findIndex((l) => /^function msixVersion\(/.test(l));
+  const msixEnd = appLines.findIndex((l) => /^\$\('msixBtn'\)\.onclick/.test(l));
+  const deskEnd = appLines.findIndex((l) => /^async function desktopBuildAndSave\(/.test(l));
+
   const injectHeadSlice = appLines.slice(1695, 1703).join('\n'); // injectHead
   const winSlice = appLines.slice(2206, 2620).join('\n'); // EXE_B64 .. exeFileFix
-  const deskSlice = appLines.slice(2756, 3190).join('\n'); // icnsFromPng .. verifyDmg
-  const msixSlice = appLines.slice(3304, 3357).join('\n'); // msixVersion .. msixPackage
+  const deskSlice = appLines.slice(icnsIdx, deskEnd).join('\n'); // icnsFromPng .. verifyDmg
+  const msixSlice = appLines.slice(msixStart, msixEnd).join('\n'); // msixVersion .. msixPackage
 
   const te = new TextEncoder();
   const sandbox = {
@@ -305,8 +310,11 @@ function makeUnblockCmd(exeName) {
     '@echo off',
     'setlocal',
     'cd /d "%~dp0"',
-    `powershell -NoProfile -ExecutionPolicy Bypass -Command "Get-ChildItem -Recurse | Unblock-File"`,
-    `if exist "${exeName}" (start "" "${exeName}") else (echo Could not find ${exeName} in this folder. Extract the ZIP first. & pause)`,
+    `set "TARGET=%~dp0${exeName}"`,
+    `if not exist "%TARGET%" (echo Could not find ${exeName} in this folder. Extract the ZIP first. & pause & exit /b 1)`,
+    'powershell -NoProfile -Command "Unblock-File -LiteralPath $env:TARGET"',
+    `if errorlevel 1 (echo Could not unblock automatically. Right-click ${exeName}, choose Properties, tick Unblock, then OK. & pause & exit /b 1)`,
+    'start "" "%TARGET%"',
     '',
   ].join('\r\n');
 }
@@ -321,8 +329,15 @@ function makeWinReadme(exeName, ver, exeSha256) {
     `2. Double-click "Unblock and Open.cmd" (recommended) or "${exeName}".`,
     '3. The app opens in its own dedicated window using Microsoft Edge or Google Chrome.',
     '',
+    'IF WINDOWS SHOWS "These files can\'t be opened" / "Your Internet security settings prevented..."',
+    'Windows adds a Mark-of-the-Web tag to files downloaded from a browser.',
+    `Fix 1 (GUI): Right-click "${exeName}" -> Properties -> tick "Unblock" -> OK.`,
+    `Fix 2 (PowerShell): Unblock-File -LiteralPath ".\\${exeName}"`,
+    'Tip: Extract the ZIP with 7-Zip or PowerShell Expand-Archive to avoid propagating the tag.',
+    '',
     'IF WINDOWS SHOWS "SmartScreen" OR "Unrecognized app"',
     'This .exe is unsigned (no paid Authenticode cert). Click "More info" -> "Run anyway".',
+    'To remove Windows warnings permanently for users, sign the .exe with Authenticode (signtool) or publish the .msix to Microsoft Store.',
     '',
     'VERIFY INTEGRITY (PowerShell)',
     `Get-FileHash .\\${exeName} -Algorithm SHA256`,

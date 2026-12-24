@@ -2668,8 +2668,9 @@ function exeReadme(o) { // o: { appName, name, ver, sha, id, pub } -> READ ME FI
     'WINDOWS WARNINGS (normal for a new app)',
     '- Your browser may say the download "isn\'t commonly downloaded".',
     '  Edge: open Downloads, click ... next to the file > Keep > Show more > Keep anyway.  Chrome: click Keep.',
-    '- When you open the app, Windows may say "Windows protected your PC".',
-    '  Click More info, then Run anyway.',
+    '- When you open the app, Windows may say "Windows protected your PC" or "Your Internet security settings prevented one or more files from being opened".',
+    '  Right-click the file > Properties > tick Unblock > OK (or click More info > Run anyway for SmartScreen).',
+    '  Or in PowerShell:  Unblock-File -LiteralPath ".\\' + o.name + '"',
     '- These warnings appear because the app is new and not code-signed. They do not mean the file is harmful.', '',
     'CHECK THE FILE', 'To make sure ' + o.name + ' has not been changed, open PowerShell in the extracted folder and run:', '  Get-FileHash "' + o.name + '"',
     'The Hash shown should be:', '  ' + o.sha.toUpperCase(), '',
@@ -2678,11 +2679,14 @@ function exeReadme(o) { // o: { appName, name, ver, sha, id, pub } -> READ ME FI
 }
 const DL_DIR = "(New-Object -ComObject Shell.Application).NameSpace('shell:Downloads').Self.Path";
 const unblockCommand = (file, zip) => '$d = ' + DL_DIR + '; Unblock-File -LiteralPath "$d\\' + file + '"' + (zip ? '; Expand-Archive -LiteralPath "$d\\' + file + '" -DestinationPath "$d\\' + file.replace(/\.zip$/i, '') + '" -Force' : '');
-function unblockCmd(name, zip) { // .cmd that removes the "downloaded from the internet" mark, then opens the app
+function unblockCmd(name, zip) { // .cmd that removes the "downloaded from the internet" mark on the app .exe only, then opens it
   const q = t => String(t).replace(/%/g, '%%').replace(/[&|<>^"]/g, '');
-  return ['@echo off', 'setlocal', 'cd /d "%~dp0"', 'echo Unblocking files, please wait...',
-    zip ? 'powershell -NoProfile -ExecutionPolicy Bypass -Command "Get-ChildItem -Recurse -File | Unblock-File"' : 'set "TARGET=%~dp0' + q(name) + '"\r\npowershell -NoProfile -ExecutionPolicy Bypass -Command "Unblock-File -LiteralPath $env:TARGET"', 'if errorlevel 1 (echo Could not unblock automatically. Right-click the file, choose Properties, tick Unblock. & pause)',
-    zip ? 'start "" "%~dp0' + q(name) + '"' : 'if exist "%~dp0' + q(name) + '" (start "" "%~dp0' + q(name) + '") else (echo Put this file in the same folder as ' + q(name) + ' and run it again. & pause)', ''].join('\r\n');
+  return ['@echo off', 'setlocal', 'cd /d "%~dp0"', 'echo Unblocking ' + q(name) + '...',
+    'set "TARGET=%~dp0' + q(name) + '"',
+    'if not exist "%TARGET%" (echo Could not find ' + q(name) + ' in this folder. Extract the ZIP first. & pause & exit /b 1)',
+    'powershell -NoProfile -Command "Unblock-File -LiteralPath $env:TARGET"',
+    'if errorlevel 1 (echo Could not unblock automatically. Right-click ' + q(name) + ', choose Properties, tick Unblock, then OK. & pause & exit /b 1)',
+    'start "" "%TARGET%"', ''].join('\r\n');
 }
 const signCommand = f => 'signtool sign /v /fd SHA256 /tr http://timestamp.acs.microsoft.com /td SHA256 /dlib "Azure.CodeSigning.Dlib.dll" /dmdf metadata.json "' + f + '"';
 function showWinHelp(file, zip) {
