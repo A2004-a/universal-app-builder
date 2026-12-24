@@ -80,11 +80,24 @@
   border-color: #4f7df3;
 }
 
-/* ---------- 1. WINDOWS (Fluent / Win 11 Mica App Shell) ---------- */
+/* Global zero-jank rendering & scroll containment */
+main section,
+#universalBuilderRoot {
+  contain: layout style;
+}
+
+#universalBuilderRoot {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 640px;
+}
+
+.uab-console {
+  overscroll-behavior: contain;
+}
+
+/* ---------- 1. WINDOWS (Fluent / Win 11 App Shell — zero GPU blur lag) ---------- */
 html[data-ui-platform="windows"] body {
   font-family: "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, sans-serif;
-  background-image: radial-gradient(circle at 12% 0%, rgba(28, 95, 208, 0.14), transparent 38%),
-    radial-gradient(circle at 92% 0%, rgba(124, 58, 237, 0.12), transparent 34%);
 }
 
 html[data-ui-platform="windows"] header {
@@ -92,10 +105,8 @@ html[data-ui-platform="windows"] header {
   top: 0;
   z-index: 40;
   min-height: 58px;
-  backdrop-filter: blur(22px) saturate(150%);
-  -webkit-backdrop-filter: blur(22px) saturate(150%);
   border-bottom: 1px solid rgba(255, 255, 255, 0.16) !important;
-  box-shadow: 0 4px 18px rgba(15, 23, 42, 0.2);
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.18);
 }
 
 /* Native Windows 11 titlebar window-control cue (decorative, non-interactive) */
@@ -123,7 +134,7 @@ html[data-ui-platform="windows"] header::after {
 html[data-ui-platform="windows"] main section,
 html[data-ui-platform="windows"] .uab-card {
   border-radius: 10px;
-  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08), 0 0 0 1px rgba(148, 163, 184, 0.16);
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.08), 0 0 0 1px rgba(148, 163, 184, 0.16);
 }
 
 html[data-ui-platform="windows"] main {
@@ -154,12 +165,10 @@ html[data-ui-platform="windows"] ::-webkit-scrollbar-thumb {
   background-clip: content-box;
 }
 
-/* ---------- 2. macOS (Unified Toolbar / Vibrancy App Shell) ---------- */
+/* ---------- 2. macOS (Unified Toolbar App Shell — zero GPU blur lag) ---------- */
 html[data-ui-platform="macos"] body {
   font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", system-ui, sans-serif;
   letter-spacing: -0.006em;
-  background-image: radial-gradient(circle at 20% 0%, rgba(56, 189, 248, 0.14), transparent 40%),
-    radial-gradient(circle at 85% 4%, rgba(139, 92, 246, 0.16), transparent 36%);
 }
 
 html[data-ui-platform="macos"] header {
@@ -167,9 +176,7 @@ html[data-ui-platform="macos"] header {
   top: 0;
   z-index: 40;
   min-height: 60px;
-  backdrop-filter: saturate(190%) blur(26px);
-  -webkit-backdrop-filter: saturate(190%) blur(26px);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24), 0 10px 30px rgba(15, 23, 42, 0.24);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24), 0 4px 16px rgba(15, 23, 42, 0.2);
 }
 
 /* Native macOS unified-toolbar traffic light cue (decorative, non-interactive) */
@@ -195,8 +202,7 @@ html[data-ui-platform="macos"] header::before {
 html[data-ui-platform="macos"] main section,
 html[data-ui-platform="macos"] .uab-card {
   border-radius: 20px;
-  backdrop-filter: blur(12px);
-  box-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.16), 0 16px 38px -12px rgba(15, 23, 42, 0.28);
+  box-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.16), 0 8px 22px -10px rgba(15, 23, 42, 0.22);
 }
 
 html[data-ui-platform="macos"] button,
@@ -296,8 +302,6 @@ html[data-ui-platform="ios"] header {
   padding-top: max(12px, env(safe-area-inset-top));
   padding-left: max(16px, env(safe-area-inset-left));
   padding-right: max(16px, env(safe-area-inset-right));
-  backdrop-filter: saturate(180%) blur(22px);
-  -webkit-backdrop-filter: saturate(180%) blur(22px);
 }
 
 html[data-ui-platform="ios"] main section,

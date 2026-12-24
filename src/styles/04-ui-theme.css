@@ -256,7 +256,7 @@ html body main button,html body main label.btn{border-radius:12px;font-weight:60
 html body main input:not([type=checkbox]):not([type=radio]),html body main select{border-radius:12px}
 html body main :is(input,select,textarea,button,summary,label.btn):focus-visible{outline:3px solid #4f7df3;outline-offset:2px}
 @media (hover:hover){
- html body main :is(button,label.btn):not(:disabled):hover{filter:brightness(1.04);box-shadow:0 4px 12px rgba(21,90,191,.16);border-color:#4f7df3}
+ html body main :is(button,label.btn):not(:disabled):hover{box-shadow:0 2px 8px rgba(21,90,191,.14);border-color:#4f7df3}
 }
 html body main :is(button,label.btn):disabled{box-shadow:none;cursor:not-allowed}
 html body main .hint,html body main small{line-height:1.55}
