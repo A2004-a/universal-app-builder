@@ -99,7 +99,7 @@ export function mountUniversalPanel(app, mountNode) {
     panelRegistry.classList.toggle('uab-hidden', id !== 'registry');
     if (id === 'history') renderHistory();
     if (id === 'registry') renderRegistry();
-    if (id === 'analyzer' && !lastAnalysis) runProjectAnalysis();
+    if (id === 'analyzer') runProjectAnalysis({ activateTab: false });
   }
 
   const PLAT_SVGS = {
@@ -277,7 +277,7 @@ export function mountUniversalPanel(app, mountNode) {
     appendLog('Exported redacted AI diagnostic bundle (kept locally).');
   }
 
-  async function runProjectAnalysis() {
+  async function runProjectAnalysis({ activateTab = true } = {}) {
     const ctx = await readLegacyUiContextAsync();
     lastAnalysis = analyzeProject(ctx.project.files, {
       name: ctx.project.name,
@@ -286,7 +286,7 @@ export function mountUniversalPanel(app, mountNode) {
       entry: ctx.project.entry,
     });
     renderAnalyzer();
-    switchTab('analyzer');
+    if (activateTab) switchTab('analyzer');
     appendLog(`Analyzed ${lastAnalysis.totalFiles} file(s) (${lastAnalysis.projectType}, ${lastAnalysis.totalSizeLabel}). Findings: ${lastAnalysis.securityFindings.length} security, ${lastAnalysis.missingResources.length} missing ref(s).`);
   }
 
@@ -295,7 +295,7 @@ export function mountUniversalPanel(app, mountNode) {
     const actions = el(
       'div',
       { class: 'uab-actions' },
-      el('button', { type: 'button', class: 'uab-btn primary', onclick: runProjectAnalysis }, 'Analyze Loaded Project'),
+      el('button', { type: 'button', class: 'uab-btn primary', onclick: () => runProjectAnalysis() }, 'Analyze Loaded Project'),
       lastAnalysis
         ? el('button', {
             type: 'button',

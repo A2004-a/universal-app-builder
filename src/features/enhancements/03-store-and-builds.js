@@ -18,7 +18,7 @@ var d=document.getElementById('pwDlg'),a=document.getElementById('pw1'),b=docume
 var box=document.createElement('div');box.id='pwHelp';box.style.cssText='margin:6px 0';
 var m=document.createElement('small');m.id='pwStrength';m.setAttribute('role','status');m.style.cssText='display:block;margin-bottom:6px';
 var g=document.createElement('button');g.type='button';g.id='pwSuggest';g.className='small';g.textContent='Suggest a strong passphrase';g.style.minHeight='44px';
-box.appendChild(m);box.appendChild(g);er.before(box);
+box.appendChild(m);if(!document.getElementById('pwMake'))box.appendChild(g);er.before(box);
 function rate(){var v=a.value,k=[/[a-z]/,/[A-Z]/,/\d/,/[^A-Za-z0-9]/].filter(function(r){return r.test(v)}).length;
  m.textContent=!v?'':v.length<8?'Too short: use at least 8 characters.':(v.length<12||k<2||new Set(v).size<6)?'Fair. A longer passphrase is safer.':'Looks good. Write it down: it cannot be recovered.'}
 a.addEventListener('input',rate);
