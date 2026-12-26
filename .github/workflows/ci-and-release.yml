@@ -50,9 +50,12 @@ jobs:
 
       - name: Test every feature through its real buttons
         if: runner.os == 'Linux'
+        timeout-minutes: 6
+        env:
+          PLAYWRIGHT: playwright-core
+          CHROME: /usr/bin/google-chrome # already on GitHub's Linux machines, so no browser download
         run: |
-          npm install --no-save --no-package-lock playwright
-          npx playwright install --with-deps chromium
+          npm install --no-save --no-package-lock playwright-core
           npm run test:browser
 
       - name: Upload verified build report & Web/PWA artifact
