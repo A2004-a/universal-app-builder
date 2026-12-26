@@ -15,12 +15,23 @@ export function getLegacyFiles() {
 }
 
 export function loadFilesIntoLegacyApp(files = []) {
-  if (typeof globalThis.H2A_addFiles !== 'function' || typeof File === 'undefined') {
+  if (typeof globalThis.H2A_addFiles !== 'function') {
     return false;
   }
-  const fileObjs = files.map((f) => new File([f.data], f.path, { type: f.type || '' }));
-  globalThis.H2A_addFiles(fileObjs);
-  return true;
+  const descriptors = files.map((f) => {
+    const bytes = f.data instanceof Uint8Array
+      ? f.data
+      : f.data instanceof ArrayBuffer
+        ? new Uint8Array(f.data)
+        : toBytes(f.data || '');
+    return {
+      path: String(f.path || f.name || 'index.html').replace(/\\/g, '/'),
+      size: bytes.length,
+      get: async () => bytes,
+    };
+  });
+  const added = globalThis.H2A_addFiles(descriptors);
+  return added === undefined ? descriptors.length > 0 : added > 0;
 }
 
 export function readLegacyUiContext() {

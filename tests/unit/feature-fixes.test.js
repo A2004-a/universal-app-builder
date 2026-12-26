@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { getLegacyFiles, readLegacyUiContext, readLegacyUiContextAsync } from '../../src/services/build-service/build-service.js';
+import { getLegacyFiles, loadFilesIntoLegacyApp, readLegacyUiContext, readLegacyUiContextAsync } from '../../src/services/build-service/build-service.js';
 import {
   mapManifestOrientation,
   resolveEntryPath,
@@ -149,4 +149,26 @@ test('androidBridgeSave streams 815 KB APK in <= 180 KB base64 chunks with uniqu
   assert.ok(Buffer.from(payload).equals(rebuilt));
   assert.equal(calls.filter((c) => c.op === 'end').length, 2);
   assert.equal(calls.filter((c) => c.op === 'fail').length, 0);
+});
+
+test('loadFilesIntoLegacyApp passes {path, size, get()} descriptors preserving nested folders', async () => {
+  const prevAdd = globalThis.H2A_addFiles;
+  let captured = null;
+  try {
+    globalThis.H2A_addFiles = (list) => { captured = list; return list.length; };
+    const ok = loadFilesIntoLegacyApp([
+      { path: 'index.html', data: toBytes('<h1>hi</h1>') },
+      { path: 'css/app.css', data: toBytes('body{}') },
+      { path: 'js/app.js', data: toBytes('console.log(1)') },
+    ]);
+    assert.equal(ok, true);
+    assert.equal(captured.length, 3);
+    assert.deepEqual(captured.map((f) => f.path), ['index.html', 'css/app.css', 'js/app.js']);
+    assert.equal(typeof captured[1].get, 'function');
+    assert.equal(new TextDecoder().decode(await captured[1].get()), 'body{}');
+    assert.equal(captured[1].size, 6);
+  } finally {
+    if (prevAdd === undefined) delete globalThis.H2A_addFiles;
+    else globalThis.H2A_addFiles = prevAdd;
+  }
 });
