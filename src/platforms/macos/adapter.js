@@ -1,4 +1,5 @@
 import { validateCommonProject } from '../adapter-contract.js';
+import { hasBuiltin, runBuiltin } from '../../services/build-service/builtin-build.js';
 import { toBytes } from '../../utils/bytes.js';
 import { slugify } from '../../utils/path-safety.js';
 
@@ -30,9 +31,9 @@ export function generateMacosElectronConfig(project, config = {}) {
 
 export const macosAdapter = {
   id: 'macos',
-  name: 'macOS (DMG / PKG / APP / ZIP)',
+  name: 'macOS',
   category: 'desktop',
-  formats: ['DMG (UDIF)', 'APP (.zip)', 'PKG', 'ZIP', 'Universal (ARM64 + x64)'],
+  formats: ['DMG', 'APP (.zip)', 'Native, Apple Silicon + Intel'],
   requiresExternalTools: false,
   externalRequirements: ['macOS host, Apple Developer ID certificate, and notarytool for signing & notarization'],
 
@@ -44,7 +45,7 @@ export const macosAdapter = {
       missing: isMac ? [] : ['macOS host', 'Apple Developer ID certificate', 'notarytool'],
       notes: isMac
         ? 'macOS environment detected for native signing, notarization, and PKG builds.'
-        : 'Built-in browser .app.zip and compressed UDIF .dmg builder (with verifier) is available. Signing, Hardened Runtime, notarization, and PKG require macOS.',
+        : 'Builds a native, ad-hoc signed .app and .dmg on any system. A Developer ID signature, notarization and PKG need macOS and an Apple account.',
     };
   },
 
@@ -52,7 +53,7 @@ export const macosAdapter = {
     return validateCommonProject({ project });
   },
 
-  async build({ project, config, mode, log, setProgress }) {
+  async build({ project, config, mode, log, setProgress, signal }) {
     if (mode === 'config') {
       setProgress(60, 'Generating Electron Builder macOS configuration...');
       const cfg = generateMacosElectronConfig(project, config);
@@ -62,18 +63,10 @@ export const macosAdapter = {
         artifacts: [{ name: `${slugify(project.name)}-electron-builder.macos.json`, mime: 'application/json', data }],
       };
     }
-    if (typeof globalThis.document !== 'undefined') {
-      const btnId = mode === 'dmg' ? 'dmgBtn' : 'macBtn';
-      const btn = globalThis.document.getElementById(btnId);
-      if (btn && !btn.disabled) {
-        log(`Delegating ${btnId} to built-in macOS HFS+/UDIF packager.`);
-        btn.click();
-        return {
-          status: 'delegated',
-          message: `Triggered built-in macOS packager (${btnId}). Check Build Log & DMG verifier output.`,
-          artifacts: [],
-        };
-      }
+    const packager = mode === 'app' ? 'macBtn' : 'dmgBtn';
+    if (hasBuiltin(packager)) {
+      setProgress(45, 'Packaging...');
+      return { artifacts: await runBuiltin(packager, { log, signal }) };
     }
     return {
       status: 'unavailable',

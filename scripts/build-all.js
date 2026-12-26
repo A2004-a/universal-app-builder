@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
- * Unified CLI build orchestrator for Universal App Builder.
- * Produces real Web/PWA export artifacts & platform packaging configs into dist/.
+ * CI smoke build: exports this app as a website and writes each platform's config into dist/.
+ * To make real apps use scripts/uab.js; for release packages use scripts/build-packages.js.
  * Never claims success for unavailable native toolchains.
  */
 
@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { createUniversalApp } from '../src/app.js';
 import { createBuildReport, buildChecksumList } from '../src/services/export-service/export-service.js';
 import { analyzeProject } from '../src/services/validation-service/project-analyzer.js';
+import { collectPackagedAppFiles } from './build-packages.js';
 import { detectEnvironment } from './environment-check.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -32,11 +33,10 @@ async function main() {
   const env = detectEnvironment();
   const app = createUniversalApp({ storage: null });
 
-  // Load current modular web app files (index.html + public icon) for a self-contained CLI demo/export
-  const indexBytes = fs.readFileSync(path.join(ROOT, 'index.html'));
+  // The whole app, not only index.html: the exported site has to run
   const project = app.projects.createProject(
-    { name: 'Universal App Builder', appId: 'com.universal.appbuilder', versionName: '0.0.1', versionCode: 1, entry: 'index.html' },
-    [{ path: 'index.html', data: indexBytes }]
+    { name: 'Universal App Builder', appId: 'com.universal.appbuilder', versionName: app.version, versionCode: 1, entry: 'index.html' },
+    collectPackagedAppFiles()
   );
 
   const analysis = analyzeProject(project.files, project);

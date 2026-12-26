@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "universal-app-builder": {
+      "command": "node",
+      "args": [
+        "scripts/mcp-server.js"
+      ]
+    }
+  }
+}

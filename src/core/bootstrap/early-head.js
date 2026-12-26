@@ -33,6 +33,14 @@ try{if(top!==self){var fo=false;try{fo=!!top.location.href}catch(e){}if(!fo){add
   var nativeClearInterval = window.clearInterval.bind(window);
   var nextTimerId = 100000;
   var timers = new Map();
+  var onReturn = []; // work held back while the page was hidden; it runs as soon as the page is seen again
+  document.addEventListener('visibilitychange', function(){
+    if (document.hidden) return;
+    markActive();
+    timers.forEach(function(state){ clearTimeout(state.timer); state.tick(); });
+    var run = onReturn; onReturn = [];
+    run.forEach(function(f){ f(); });
+  });
 
   function isBuilding(){
     var b = document.getElementById('buildBtn');
@@ -53,17 +61,18 @@ try{if(top!==self){var fo=false;try{fo=!!top.location.href}catch(e){}if(!fo){add
       if (!state.alive) return;
       var now = Date.now();
       var idle = now > activeUntil && !isBuilding();
-      var wait = document.hidden
+      var wait = document.hidden && !isBuilding()
         ? Math.max(ms, 10000)
         : (now < scrollingUntil ? 400 : (idle && ms <= 1500 ? Math.max(ms, 2500) : ms));
-      state.timer = setTimeout(function(){
-        if (!state.alive) return;
-        if (!document.hidden && Date.now() >= scrollingUntil) {
-          try { fn.apply(window, extra); } catch (e) { console.error(e); }
-        }
-        schedule();
-      }, wait);
+      state.timer = setTimeout(state.tick, wait);
     }
+    state.tick = function(){
+      if (!state.alive) return;
+      if ((!document.hidden || isBuilding()) && Date.now() >= scrollingUntil) {
+        try { fn.apply(window, extra); } catch (e) { console.error(e); }
+      }
+      schedule();
+    };
     schedule();
     return id;
   };
@@ -87,7 +96,7 @@ try{if(top!==self){var fo=false;try{fo=!!top.location.href}catch(e){}if(!fo){add
       var scheduled = false;
       var obs = new NativeMO(function(records){
         for (var i = 0; i < records.length; i++) queued.push(records[i]);
-        if (scheduled || document.hidden) return;
+        if (scheduled) return;
         scheduled = true;
         var flush = function(){
           scheduled = false;
@@ -96,7 +105,8 @@ try{if(top!==self){var fo=false;try{fo=!!top.location.href}catch(e){}if(!fo){add
           queued = [];
           try { callback.call(obs, batch, obs); } catch (e) { console.error(e); }
         };
-        if (window.requestAnimationFrame) requestAnimationFrame(flush);
+        if (document.hidden) onReturn.push(flush);
+        else if (window.requestAnimationFrame) requestAnimationFrame(flush);
         else setTimeout(flush, 16);
       });
       return obs;

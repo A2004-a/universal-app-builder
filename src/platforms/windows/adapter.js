@@ -1,4 +1,5 @@
 import { validateCommonProject } from '../adapter-contract.js';
+import { hasBuiltin, runBuiltin } from '../../services/build-service/builtin-build.js';
 import { toBytes } from '../../utils/bytes.js';
 import { slugify } from '../../utils/path-safety.js';
 
@@ -34,9 +35,9 @@ export function generateWindowsElectronConfig(project, config = {}) {
 
 export const windowsAdapter = {
   id: 'windows',
-  name: 'Windows (EXE / MSI / MSIX)',
+  name: 'Windows',
   category: 'desktop',
-  formats: ['Portable EXE', 'EXE Installer (NSIS)', 'MSI', 'MSIX', 'ZIP Bundle'],
+  formats: ['Portable EXE', 'ZIP bundle', 'MSIX'],
   requiresExternalTools: false,
   externalRequirements: ['Electron Builder / NSIS / WiX / MakeAppx & Authenticode cert for native signed installers'],
 
@@ -58,7 +59,7 @@ export const windowsAdapter = {
     return validateCommonProject({ project });
   },
 
-  async build({ project, config, mode, log, setProgress }) {
+  async build({ project, config, mode, log, setProgress, signal }) {
     if (mode === 'config') {
       setProgress(60, 'Generating Electron Builder Windows configuration...');
       const cfg = generateWindowsElectronConfig(project, config);
@@ -68,18 +69,10 @@ export const windowsAdapter = {
         artifacts: [{ name: `${slugify(project.name)}-electron-builder.windows.json`, mime: 'application/json', data }],
       };
     }
-    if (typeof globalThis.document !== 'undefined') {
-      const btnId = mode === 'msix' ? 'msixBtn' : mode === 'zip' ? 'exeZipBtn' : 'exeBtn';
-      const btn = globalThis.document.getElementById(btnId);
-      if (btn && !btn.disabled) {
-        log(`Delegating ${btnId} to built-in Windows PE/MSIX packager.`);
-        btn.click();
-        return {
-          status: 'delegated',
-          message: `Triggered built-in Windows packager (${btnId}). Check the Build Log for output.`,
-          artifacts: [],
-        };
-      }
+    const packager = mode === 'msix' ? 'msixBtn' : mode === 'zip' ? 'exeZipBtn' : 'exeBtn';
+    if (hasBuiltin(packager)) {
+      setProgress(45, 'Packaging...');
+      return { artifacts: await runBuiltin(packager, { log, signal }) };
     }
     return {
       status: 'unavailable',

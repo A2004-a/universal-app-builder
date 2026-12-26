@@ -25,6 +25,17 @@ function probe(cmd, args = ['--version']) {
   }
 }
 
+function firstOf(names, args) {
+  for (const n of names) { const r = probe(n, args); if (r.available) return r; }
+  return { available: false, version: null };
+}
+
+/** For tools without a version flag (codesign answers every unknown option with an error). */
+function probePath(file) {
+  const found = fs.existsSync(file);
+  return { available: found, version: found ? file : null };
+}
+
 function probeWhere(name, platform) {
   if (platform !== 'win32') return probe(name, ['--version']);
   try {
@@ -74,7 +85,7 @@ export function detectEnvironment() {
     pnpm: withGuide(probeWhere('pnpm', platform), { install: 'npm install -g pnpm', validate: 'pnpm --version' }),
     yarn: withGuide(probeWhere('yarn', platform), { install: 'npm install -g yarn', validate: 'yarn --version' }),
     git: withGuide(probe('git', ['--version']), { install: 'https://git-scm.com/downloads', validate: 'git --version' }),
-    python: withGuide(probe('python', ['--version']), { install: 'https://www.python.org/downloads/', validate: 'python --version' }),
+    python: withGuide(firstOf(['python3', 'python'], ['--version']), { install: 'https://www.python.org/downloads/', validate: 'python --version' }),
     java: withGuide(probe('java', ['-version']), { minVersion: '17.0', install: 'Install JDK 17 or 21 (Eclipse Temurin)', envVar: 'JAVA_HOME', validate: 'java -version' }),
     javac: withGuide(probe('javac', ['-version']), { minVersion: '17.0', install: 'Install JDK 17 or 21', envVar: 'JAVA_HOME', validate: 'javac -version' }),
     keytool: withGuide(probe('keytool', ['-help']), { install: 'Bundled with JDK', validate: 'keytool -help' }),
@@ -90,7 +101,7 @@ export function detectEnvironment() {
     signtool: withGuide(probe('signtool', ['/?']), { install: 'Install Windows 11 SDK', validate: 'signtool /?' }),
     vsBuildTools: withGuide(probe('cl', []), { unsupportedReason: platform !== 'win32' ? 'Windows only' : null, install: 'Install Visual Studio Build Tools (C++ workload)', validate: 'cl' }),
     xcodebuild: withGuide(isMac ? probe('xcodebuild', ['-version']) : { available: false, version: null }, { unsupportedReason: isMac ? null : 'Requires macOS', install: 'Install Xcode from Mac App Store', validate: 'xcodebuild -version' }),
-    codesign: withGuide(isMac ? probe('codesign', ['--version']) : { available: false, version: null }, { unsupportedReason: isMac ? null : 'Requires macOS', install: 'xcode-select --install', validate: 'codesign --help' }),
+    codesign: withGuide(isMac ? probePath('/usr/bin/codesign') : { available: false, version: null }, { unsupportedReason: isMac ? null : 'Requires macOS', install: 'xcode-select --install', validate: 'codesign --help' }),
     dotnet: withGuide(probe('dotnet', ['--version']), { install: 'https://dot.net/download', validate: 'dotnet --version' }),
     cargo: withGuide(probe('cargo', ['--version']), { install: 'https://rustup.rs/', validate: 'cargo --version' }),
   };

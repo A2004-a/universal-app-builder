@@ -139,10 +139,7 @@ export class UniversalBuildEngine {
     if (!jobId) {
       for (const ctrl of this._controllers.values()) ctrl.abort();
       for (const job of this._queue) {
-        if (job.status === 'queued') {
-          job.status = 'cancelled';
-          job.finishedAt = new Date().toISOString();
-        }
+        if (job.status === 'queued') this._cancelQueued(job);
       }
       return true;
     }
@@ -153,12 +150,18 @@ export class UniversalBuildEngine {
     }
     const job = this._queue.find((j) => j.id === jobId);
     if (job && job.status === 'queued') {
-      job.status = 'cancelled';
-      job.finishedAt = new Date().toISOString();
-      this._events?.emit('build:cancelled', job);
+      this._cancelQueued(job);
       return true;
     }
     return false;
+  }
+
+  _cancelQueued(job) {
+    job.status = 'cancelled';
+    job.buildState = BUILD_STATES.CANCELLED;
+    job.stateTrail.push(BUILD_STATES.CANCELLED);
+    job.finishedAt = new Date().toISOString();
+    this._events?.emit('build:cancelled', job);
   }
 
   async runQueue({ parallel = false } = {}) {
@@ -174,7 +177,8 @@ export class UniversalBuildEngine {
         results.push(...settled);
       } else {
         for (const job of pending) {
-          results.push(await this._executeJob(job));
+          // cancel() may have been called while an earlier job was running
+          results.push(job.status === 'queued' ? await this._executeJob(job) : job);
         }
       }
     } finally {

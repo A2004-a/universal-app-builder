@@ -571,12 +571,12 @@ async function restoreFiles() {
     filesStamp = store.get('h2a-files-stamp'); const db = await idb();
     try { if (await new Promise(ok => { const q = db.transaction('files').objectStore('files').count(); q.onsuccess = () => ok(q.result); q.onerror = () => ok(0); })) { const r = $('ready'); if (r) r.textContent = 'Restoring your saved files…'; } } catch {}
     const rows = await new Promise((ok, no) => { const q = db.transaction('files').objectStore('files').getAll(); q.onsuccess = () => ok(q.result); q.onerror = () => no(q.error); });
-    db.close(); if (!rows.length || files.length) return;
+    db.close(); if (!rows.length || files.length) { updateReady(); return; } // files added meanwhile win; clear the "Restoring" line
     const back = rows.map(r => ({ path: r.path, size: r.data.length, get: async () => r.data }));
     restoring = true; addFiles(back); restoring = false; persisted = new Map(back.map(f => [f.path, f]));
     const e = store.get('h2a-entry'); if (e && [...$('entry').options].some(o => o.value === e)) $('entry').value = e;
     updateReady(); log('Restored ' + rows.length + ' file' + (rows.length > 1 ? 's' : '') + ' from your last visit. "Clear" removes them for good.', 'ok');
-  } catch { restoring = false; }
+  } catch { restoring = false; updateReady(); }
 }
 
 // ---------- build buttons: wait for files, one build at a time ----------
@@ -2846,7 +2846,7 @@ function tarBytes(entries) { // entries: { name, data, mode } -> classic ustar a
     }
     const h = new Uint8Array(512);
     put(h, 0, name, 100); put(h, 100, oct(e.mode || 0o644, 8), 8); put(h, 108, oct(0, 8), 8); put(h, 116, oct(0, 8), 8);
-    put(h, 124, oct(e.data.length, 12), 12); put(h, 136, oct(mtime, 12), 12); h.fill(32, 148, 156); h[156] = 48;
+    put(h, 124, oct(e.data.length, 12), 12); put(h, 136, oct(mtime, 12), 12); h.fill(32, 148, 156); h[156] = e.dir ? 53 : 48;
     put(h, 257, 'ustar\0', 6); put(h, 263, '00', 2); put(h, 345, prefix, 155);
     let sum = 0; for (const b of h) sum += b; put(h, 148, sum.toString(8).padStart(6, '0') + '\0 ', 8);
     parts.push(h, e.data); const pad = (512 - e.data.length % 512) % 512; if (pad) parts.push(new Uint8Array(pad));
@@ -2855,6 +2855,21 @@ function tarBytes(entries) { // entries: { name, data, mode } -> classic ustar a
   const total = parts.reduce((n, p) => n + p.length, 0), out = new Uint8Array(total); let o = 0; for (const p of parts) { out.set(p, o); o += p.length; } return out;
 }
 async function gzipBytes(b) { if (typeof CompressionStream === 'undefined') return null; try { const cs = new CompressionStream('gzip'), w = cs.writable.getWriter(); w.write(b); w.close(); return new Uint8Array(await new Response(cs.readable).arrayBuffer()); } catch { return null; } }
+async function debPackage(o) { // v0.1.0: a Debian package (ar archive of two .tar.gz files). o: { id, name, version, entries (from desktopEntries 'linux'), maintainer, email }
+  const pkg = o.id.toLowerCase().replace(/[^a-z0-9.+-]+/g, '-').replace(/^[^a-z0-9]+/, ''), home = './opt/' + pkg + '/', line = t => String(t).replace(/[\r\n]+/g, ' ').trim();
+  const ver = (/^\d[A-Za-z0-9.+~]*/.exec(String(o.version).trim()) || ['1.0'])[0], files = [];
+  for (const e of o.entries) { const rel = e.name.slice(e.name.indexOf('/') + 1); if (rel === 'run.sh' || rel === 'icon.png' || rel.startsWith('app/')) files.push({ name: home + rel, data: e.data, mode: e.mode || 0o644 }); }
+  const icon = files.find(f => f.name === home + 'icon.png');
+  if (icon) files.push({ name: './usr/share/icons/hicolor/512x512/apps/' + pkg + '.png', data: icon.data });
+  files.push({ name: './usr/share/applications/' + pkg + '.desktop', data: enc('[Desktop Entry]\nType=Application\nName=' + line(o.name) + '\nComment=' + line(o.name) + '\nExec=/opt/' + pkg + '/run.sh\nIcon=' + pkg + '\nStartupWMClass=' + o.id + '\nStartupNotify=true\nTerminal=false\nCategories=Utility;\n') });
+  const dirs = new Set(['./']); for (const f of files) { const p = f.name.split('/'); for (let i = 2; i < p.length; i++) dirs.add(p.slice(0, i).join('/') + '/'); }
+  const none = new Uint8Array(0), folder = [...dirs].sort().map(name => ({ name, data: none, mode: 0o755, dir: true })), kb = Math.ceil(files.reduce((n, f) => n + f.data.length, 0) / 1024);
+  const control = 'Package: ' + pkg + '\nVersion: ' + ver + '\nArchitecture: all\nMaintainer: ' + (line(o.maintainer || '') || line(o.name)) + ' <' + (/^[^\s<>@]+@[^\s<>@]+$/.test(o.email || '') ? o.email : 'noreply@example.com') + '>\nInstalled-Size: ' + kb + '\nDepends: bash, python3\nRecommends: google-chrome-stable | chromium | chromium-browser | microsoft-edge-stable | brave-browser\nSection: utils\nPriority: optional\nDescription: ' + line(o.name) + '\n Packaged with Universal App Builder.\n';
+  const cgz = await gzipBytes(tarBytes([folder[0], { name: './control', data: enc(control) }])), dgz = await gzipBytes(tarBytes(folder.concat(files))); if (!cgz || !dgz) throw new Error('This browser cannot compress files, so it cannot make a .deb. Update it, or use the .tar.gz button.');
+  const now = String(Math.floor(Date.now() / 1000)), parts = [enc('!<arch>\n')];
+  for (const [n, d] of [['debian-binary', enc('2.0\n')], ['control.tar.gz', cgz], ['data.tar.gz', dgz]]) { parts.push(enc(n.padEnd(16) + now.padEnd(12) + '0'.padEnd(6) + '0'.padEnd(6) + '100644'.padEnd(8) + String(d.length).padEnd(10) + '`\n'), d); if (d.length % 2) parts.push(enc('\n')); }
+  return ApkCore.concat(parts);
+}
 function winPair(w) { // v2.44.0: [width, height] for the Mac and Linux window, or null (Chrome's own size); both boxes must hold whole numbers in a sensible range
   if (!w) return null; const a = Math.round(Number(w[0])), b = Math.round(Number(w[1])); return Number.isFinite(a) && Number.isFinite(b) && String(w[0]).trim() !== '' && String(w[1]).trim() !== '' ? [Math.min(7680, Math.max(320, a)), Math.min(4320, Math.max(240, b))] : null;
 }
@@ -3010,10 +3025,13 @@ function dsStoreFile(appFolder, readme, alias) { // the allocator and tree layou
   for (const [o, h] of SP) for (let i = 0; i < h.length; i += 2) out[o + i / 2] = parseInt(h.substr(i, 2), 16);
   const rec = (name, id, data) => { const n = name.normalize('NFC'), r = new Uint8Array(4 + n.length * 2 + 8 + 4 + data.length), v = new DataView(r.buffer); v.setUint32(0, n.length); for (let i = 0; i < n.length; i++) v.setUint16(4 + i * 2, n.charCodeAt(i)); // the length counts UTF-16 units, so emoji (two units) are kept whole
     for (let i = 0; i < 4; i++) { r[4 + n.length * 2 + i] = id.charCodeAt(i); r[8 + n.length * 2 + i] = 'blob'.charCodeAt(i); } v.setUint32(12 + n.length * 2, data.length); r.set(data, 16 + n.length * 2); return { name: n.toLowerCase(), id, r }; };
+  // a four-byte value has a type name and no length; Finder ignores the window and view records unless vSrn (settings version) and icvl (icon view) are there too
+  const four = (id, type, b) => { const x = rec('.', id, new Uint8Array(0)), t = new Uint8Array(18); t.set(x.r.subarray(0, 10)); for (let i = 0; i < 4; i++) t[10 + i] = type.charCodeAt(i); t.set(b, 14); x.r = t; return x; };
   const loc = (x, y) => { const d = new Uint8Array(16), v = new DataView(d.buffer); v.setUint32(0, x); v.setUint32(4, y); v.setUint32(8, 0xffffffff); v.setUint32(12, 0xffff0000); return d; };
-  const re = x => ({ real: x }), view = alias ? bplistBytes({ arrangeBy: 'none', backgroundImageAlias: alias, backgroundType: 2, gridOffsetX: re(0), gridOffsetY: re(0), gridSpacing: re(100), iconSize: re(96), labelOnBottom: true, scrollPositionX: re(0), scrollPositionY: re(0), showIconPreview: true, showItemInfo: false, textSize: re(12), viewOptionsVersion: 1 }) : b64(IV);
-  const R = [rec('.', 'bwsp', b64(WS)), rec('.', 'icvp', view), rec(appFolder, 'Iloc', loc(150, 170)), rec('Applications', 'Iloc', loc(450, 170)), rec(readme, 'Iloc', loc(300, 290))];
+  const re = x => ({ real: x }), view = alias ? bplistBytes({ arrangeBy: 'none', backgroundColorBlue: re(1), backgroundColorGreen: re(1), backgroundColorRed: re(1), backgroundImageAlias: alias, backgroundType: 2, gridOffsetX: re(0), gridOffsetY: re(0), gridSpacing: re(100), iconSize: re(96), labelOnBottom: true, scrollPositionX: re(0), scrollPositionY: re(0), showIconPreview: true, showItemInfo: false, textSize: re(12), viewOptionsVersion: 1 }) : b64(IV);
+  const R = [rec('.', 'bwsp', b64(WS)), four('icvl', 'type', [0x69, 0x63, 0x6e, 0x76]), rec('.', 'icvp', view), four('vSrn', 'long', [0, 0, 0, 1]), rec(appFolder, 'Iloc', loc(150, 170)), rec('Applications', 'Iloc', loc(450, 170)), rec(readme, 'Iloc', loc(300, 270))];
   R.sort((a, c) => a.name < c.name ? -1 : a.name > c.name ? 1 : a.id < c.id ? -1 : a.id > c.id ? 1 : 0);
+  dv.setUint32(44, R.length); // the number of records, also kept in the tree's header
   let p = 0x2004; dv.setUint32(p + 4, R.length); p += 8; for (const x of R) { out.set(x.r, p); p += x.r.length; }
   if (p > 0x4004) throw new RangeError('the app name is too long for the window layout');
   return out;
@@ -3049,7 +3067,7 @@ async function makeDmg(entries, volName, when) {
   const records = () => {
     const out = [];
     for (const n of all) {
-      const body = n.dir ? bytes(u16(1), u16(0), u32(n.kids.size), u32(n.id), dates, bsd(0o40755), n.id === 2 && entries.some(e => e.name === '.VolumeIcon.icns') ? bytes(zero(8), u16(0x0400), zero(22)) : zero(32), u32(0), u32(0))
+      const body = n.dir ? bytes(u16(1), u16(0x10), u32(n.kids.size), u32(n.id), dates, bsd(0o40755), n.id === 2 && entries.some(e => e.name === '.VolumeIcon.icns') ? bytes(zero(8), u16(0x0400), zero(22)) : zero(32), u32(0), u32([...n.kids.values()].filter(k => k.dir).length))
         : bytes(u16(2), u16(2), u32(0), u32(n.id), dates, bsd(n.mode), n.link ? bytes(str('slnkrhap'), zero(8)) : zero(16), zero(16), u32(0), u32(0), fork(n.data.length, n.start || 0, blocks(n.data.length)), zero(80));
       out.push({ p: n.parent, n: n.name, b: bytes(key(n.parent, n.name), body) });
       out.push({ p: n.id, n: '', b: bytes(key(n.id, ''), u16(n.dir ? 3 : 4), u16(0), u32(n.parent), uni(n.name)) });
@@ -3115,7 +3133,7 @@ async function makeDmg(entries, volName, when) {
   const mish = bytes(str('mish'), u32(1), u64(0), u64(IMG / 512), u64(0), u32(520), u32(0), zero(24), sum(imgCrc), u32(chunks.length), ...chunks);
   let b64s = ''; for (let i = 0; i < mish.length; i += 24576) b64s += btoa(String.fromCharCode(...mish.subarray(i, i + 24576)));
   const xml = str('<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n<plist version="1.0"><dict><key>resource-fork</key><dict><key>blkx</key><array><dict><key>Attributes</key><string>0x0050</string><key>CFName</key><string>disk image (Apple_HFSX : 0)</string><key>Data</key><data>' + b64s + '</data><key>ID</key><string>0</string><key>Name</key><string>disk image (Apple_HFSX : 0)</string></dict></array></dict></dict></plist>\n');
-  const koly = bytes(str('koly'), u32(4), u32(512), u32(1), u64(0), u64(0), u64(off), u64(0), u64(0), u32(1), u32(1), crypto.getRandomValues(zero(16)), sum(dcrc), u64(off), u64(xml.length), zero(120), sum(ApkCore.crc32(u32(imgCrc))), u32(1), u64(IMG / 512), zero(12));
+  const koly = bytes(str('koly'), u32(4), u32(512), u32(1), u64(0), u64(0), u64(off), u64(0), u64(0), u32(1), u32(1), crypto.getRandomValues(zero(16)), sum(dcrc), u64(off), u64(xml.length), zero(120), sum(ApkCore.crc32(u32(imgCrc))), u32(2), u64(IMG / 512), zero(12)); // image variant 2 = one bare volume; 1 means "whole device with a partition map", and macOS then refuses to open the image
   return new Blob([...parts, xml, koly], { type: 'application/x-apple-diskimage' }); // v2.28.0: a Blob, so the pieces are not copied into one more big array
 }
 // ---------- .dmg check (v2.27.0, streaming since v2.28.0): reads the finished image back the way Disk Utility does, one 256 KB piece at a time, and compares it with what was put in ----------
@@ -3177,7 +3195,8 @@ async function verifyDmg(z, entries, info) { // returns a list of problems; an e
     { const kv = dv0; // v2.53.0: the closing block's own fields (a Mac rejects the image when they are wrong, so the check must too)
       if (kv.getUint32(4) !== 4 || kv.getUint32(8) !== 512) return ['the closing block is damaged (its version or size is wrong)'];
       if (big(kv, 24) !== 0 || kv.getUint32(56) !== 1 || kv.getUint32(60) !== 1) return ['the closing block is damaged (its data or part numbers are wrong)'];
-      if (kv.getUint32(488) !== 1 || big(kv, 492) !== sectors) return ['the closing block is damaged (its disk size does not match the block map)'];
+      if (kv.getUint32(488) !== 2) return ['the closing block says this is a whole disk with a partition map, but it holds one bare volume, so macOS cannot open it (builds before v0.1.0 had this fault): make it again with this page'];
+      if (big(kv, 492) !== sectors) return ['the closing block is damaged (its disk size does not match the block map)'];
       if (kv.getUint32(80) !== 2 || kv.getUint32(84) !== 32 || kv.getUint32(352) !== 2 || kv.getUint32(356) !== 32) return ['the closing block is damaged (its checksum kind is wrong)'];
       let dc = 0xffffffff; for (let o = 0; o < dataLen; o += 4194304) { const d = await rd(o, Math.min(4194304, dataLen - o)); for (let k = 0; k < d.length; k++) dc = CT[(dc ^ d[k]) & 255] ^ (dc >>> 8); }
       if (((dc ^ 0xffffffff) >>> 0) !== kv.getUint32(88)) return ['the file checksum in the closing block does not match (the file is damaged)'];
@@ -3201,13 +3220,14 @@ async function verifyDmg(z, entries, info) { // returns a list of problems; an e
       for (let i = 0; i < cnt; i++) {
         const r = nb + cv.getUint16(nb + NS - 2 * (i + 1)), kl = cv.getUint16(r), par = cv.getUint32(r + 2), nl = cv.getUint16(r + 6); let nm = ''; for (let k = 0; k < nl; k++) nm += String.fromCharCode(cv.getUint16(r + 8 + 2 * k));
         const b = r + 2 + kl, t = cv.getUint16(b); nm = nm.normalize('NFC').replace(/\//g, ':');
-        if (t === 1) dirs.set(cv.getUint32(b + 8), { p: par, name: nm });
+        if (t === 1) dirs.set(cv.getUint32(b + 8), { p: par, name: nm, sub: cv.getUint16(b + 2) & 0x10 ? cv.getUint32(b + 84) : -1 });
         else if (t === 2) got.set(cv.getUint32(b + 8), { p: par, name: nm, size: big(cv, b + 88), start: cv.getUint32(b + 104), blocks: cv.getUint32(b + 100), mode: cv.getUint16(b + 42) });
       }
       nodeNo = cv.getUint32(nb);
     }
     if (nodeNo && guard > maxNodes) bad.push('the catalog is damaged (its list of nodes loops back on itself)');
     const pathOf = (id, name) => { const a = [name]; for (let p = id, g = 0; p !== 2 && g < 200; g++) { const d = dirs.get(p); if (!d) { a.unshift('?'); break; } a.unshift(d.name); p = d.p; } return a.join('/'); };
+    { const subs = new Map(); for (const [id, d] of dirs) if (id !== 2) subs.set(d.p, (subs.get(d.p) || 0) + 1); for (const [id, d] of dirs) if (d.sub !== (subs.get(id) || 0)) { bad.push('a folder does not record how many folders it holds, so Disk Utility reports the disk as damaged'); break; } }
     const found = new Map(); for (const f of got.values()) found.set(pathOf(f.p, f.name), f);
     { const ex = []; for (const f of got.values()) if (f.size) { const nm = pathOf(f.p, f.name); // v2.50.0: where each file sits must lie inside the volume and not overlap another file
         if (f.size > f.blocks * BS || f.start < 1 || f.start + f.blocks > total) { bad.push('damaged file table: ' + nm); continue; } ex.push([f.start, f.start + f.blocks, nm]); }
@@ -3230,7 +3250,7 @@ async function verifyDmg(z, entries, info) { // returns a list of problems; an e
       const pl = [...found.keys()].find(k => /^[^/]+\.app\/Contents\/Info\.plist$/.test(k)), root = pl && pl.split('/')[0];
       if (!pl) bad.push('there is no .app with an Info.plist inside'); else {
         const ln = found.get(root + '/Contents/MacOS/launcher'); if (!ln) bad.push('the app has no launcher'); else if ((ln.mode & 0o111) !== 0o111) bad.push('the launcher is not executable');
-        if (ln && !bad.length) { const hd = ln.size >= 2 ? await img(ln.start * BS, 2) : null; if (!hd || hd[0] !== 0x23 || hd[1] !== 0x21) bad.push('the launcher is not a script (it does not start with #!), so a Mac cannot run it'); } // v2.50.0
+        if (ln && !bad.length) { const hd = ln.size >= 4 ? await img(ln.start * BS, 4) : null, mach = hd && ((hd[0] === 0xca && hd[1] === 0xfe && hd[2] === 0xba && hd[3] === 0xbe) || (hd[0] === 0xcf && hd[1] === 0xfa)); if (mach) { if (!found.has(root + '/Contents/_CodeSignature/CodeResources')) bad.push('the app is a Mac program without a signature, so macOS calls it damaged'); } else if (!hd || hd[0] !== 0x23 || hd[1] !== 0x21) bad.push('the launcher is not a script (it does not start with #!), so a Mac cannot run it'); } // v2.50.0
         { const pf = found.get(root + '/Contents/Info.plist'); if (pf && !bad.length && pf.size < 1048576 && !/<key>CFBundleExecutable<\/key>\s*<string>launcher<\/string>/.test(td.decode(await img(pf.start * BS, pf.size)))) bad.push('Info.plist does not name the launcher, so a Mac would not start the app'); }
         let idx = 0; for (const k of found.keys()) if (k.startsWith(root + '/Contents/Resources/app/')) idx++; if (!idx) bad.push('the app has no page files inside');
         if (info) info.app = root;
@@ -3241,14 +3261,20 @@ async function verifyDmg(z, entries, info) { // returns a list of problems; an e
   return bad.slice(0, 5);
 }
 async function desktopBuildAndSave(kind) {
-  const b = $(kind === 'mac' ? 'macBtn' : kind === 'dmg' ? 'dmgBtn' : 'linuxBtn'), label = b.textContent; b.disabled = true;
+  const b = $(kind === 'mac' ? 'macBtn' : kind === 'dmg' ? 'dmgBtn' : kind === 'deb' ? 'debBtn' : 'linuxBtn'), label = b.textContent; b.disabled = true;
   if (kind === 'dmg') { window.__dmgCancel = false; window.__dmgBusy = true; } // v2.38.0: the .dmg button stays pressable while building and then reads Cancel
   try {
     if (!validate() && /[a-zA-Z]/.test($('pkg').value)) $('pkg').dispatchEvent(new Event('blur')); if (!validate()) throw new Error(pkgReason());
     const { out, entry, appName } = await iosBundle('desktop');
     const icons = await iconPngSet(), png = icons[512], ver = $('verName').value.trim() || '1.0', id = $('pkg').value.trim();
-    const E = desktopEntries(kind === 'dmg' ? 'mac' : kind, { appName, id, ver, entry, files: out, png, icons, cat: $('macCat').value, copy: $('macCopy').value, win: [$('winW').value, $('winH').value], slug: fileSlug() + '-v' + verSlug() + '-linux' });
+    const native = (kind === 'mac' || kind === 'dmg') && ($('macEngine') || {}).value !== 'browser';
+    let E = desktopEntries(kind === 'dmg' ? 'mac' : kind === 'deb' ? 'linux' : kind, { appName, id, ver, entry, files: out, png, icons, cat: $('macCat').value, copy: $('macCopy').value, win: [$('winW').value, $('winH').value], slug: fileSlug() + '-v' + verSlug() + '-linux' });
     const base = fileSlug() + '-v' + verSlug();
+    if (native) { // v0.1.0: a real Mac program (WKWebView) with a complete ad-hoc signature, instead of a script that looks for Chrome
+      const name = plainName(appName), size = winPair([$('winW').value, $('winH').value]) || [1100, 750];
+      E = (await MacNative.bundle({ name, id, version: ver, entry, files: out, icns: icnsFromPng(png, icons), category: $('macCat').value, copyright: $('macCopy').value, width: size[0], height: size[1], fullscreen: $('fullscreen').checked, http: $('cleartext').checked, disk: kind === 'dmg' }))
+        .concat({ name: 'READ ME FIRST.txt', data: MacNative.readme({ name, id: id.replace(/[^A-Za-z0-9.-]/g, '-') }) });
+    }
     if (kind === 'dmg') {
       { const seen = new Map(), tidy = x => x.replace(/^.*?\/Contents\/Resources\/app\//, ''), mk = x => x.replace(/[^\u2000-\u2fff\uf900-\ufaff]+/g, q => q.normalize('NFD')); // v2.32.0: names a Mac disk cannot hold are found before building
         for (const e of E) { const key = e.name.split('/').map(mk).join('/'), long = e.name.split('/').find(p => mk(p).length > 255);
@@ -3272,16 +3298,22 @@ async function desktopBuildAndSave(kind) {
       const z = await ApkCore.makeZip(E.map(e => ({ name: e.name, data: e.data, mode: e.mode })));
       saveBytes(z, base + '-mac.zip', 'application/zip');
       log('Mac app ready: ' + base + '-mac.zip (' + fmt(z.length) + '). Open the .zip, drag ' + plainName(appName) + '.app to Applications, then right-click > Open the first time (macOS 15 or later: System Settings > Privacy & Security > Open Anyway). READ ME FIRST.txt has the steps.', 'ok');
+    } else if (kind === 'deb') {
+      const deb = await debPackage({ id, name: plainName(appName), version: ver, entries: E, maintainer: $('stDev').value.trim(), email: $('stMail').value.trim() }), nm = base + '-linux.deb';
+      saveBytes(deb, nm, 'application/vnd.debian.binary-package');
+      log('Linux .deb ready: ' + nm + ' (' + fmt(deb.length) + '). On Debian, Ubuntu or Mint, double-click it, or run: sudo apt install ./' + nm, 'ok');
     } else {
       const tar = tarBytes(E), gz = await gzipBytes(tar), nm = base + '-linux' + (gz ? '.tar.gz' : '.tar');
       saveBytes(gz || tar, nm, gz ? 'application/gzip' : 'application/x-tar');
       log('Linux app ready: ' + nm + ' (' + fmt((gz || tar).length) + '). Extract it and run ./run.sh, or ./install.sh to add it to your application menu.', 'ok');
     }
-    log('This is a launcher that opens your app in a Chrome, Chromium, Edge or Brave window (or your default browser if none is installed).' + (kind !== 'linux' ? ' It is not signed, so macOS asks you to right-click > Open the first time (macOS 15 or later: Privacy & Security > Open Anyway).' : ' It needs no signing on Linux.'), 'w');
+    if (native) log('This is a native Mac app for Apple Silicon and Intel (macOS ' + MacNative.info.minSystem + ' or later). It needs no browser. It is signed so macOS can check it is intact, but not with an Apple Developer ID, so macOS asks once before the first launch.', 'i');
+    else log('This is a launcher that opens your app in a Chrome, Chromium, Edge or Brave window (or your default browser if none is installed).' + (kind === 'mac' || kind === 'dmg' ? ' It is not signed, so macOS asks you to right-click > Open the first time (macOS 15 or later: Privacy & Security > Open Anyway).' : ' It needs no signing on Linux.'), 'w');
   } catch (e) { if (e && e.message === '__cancel') log('The .dmg build was cancelled. Nothing was saved.', 'w'); else log(e instanceof RangeError ? 'Not enough memory to build. Try fewer or smaller files.' : (e.message || String(e)), 'e'); }
   finally { b.disabled = false; if (kind === 'dmg') { window.__dmgBusy = false; window.__dmgCancel = false; b.textContent = label; b.removeAttribute('aria-label'); } }
 }
 $('linuxBtn').onclick = () => desktopBuildAndSave('linux');
+$('debBtn').onclick = () => desktopBuildAndSave('deb');
 $('macBtn').onclick = () => desktopBuildAndSave('mac');
 async function checkDroppedDmg(f, more) { // v2.41.0; v2.50.0: one check at a time, a clear message for no file, many files and a wrong name
   if (!f) { log('There is no file to check. Drop one .dmg file on "Check a .dmg", or press it and pick the file.', 'w'); return; }
@@ -3300,7 +3332,7 @@ async function checkDroppedDmg(f, more) { // v2.41.0; v2.50.0: one check at a ti
 }
 $('dmgChk').onchange = e => { const f = e.target.files[0]; e.target.value = ''; checkDroppedDmg(f); };
 { const l = $('dmgChkL'); l.addEventListener('dragover', e => e.preventDefault()); l.addEventListener('drop', e => { e.preventDefault(); e.stopPropagation(); dragN = 0; document.body.classList.remove('dragging'); const fl = (e.dataTransfer && e.dataTransfer.files) || []; checkDroppedDmg(fl[0], fl.length - 1); }); } // v2.50.0: stopPropagation, so a .dmg dropped here is only checked and is not also added to the app's files
-$('dmgBtn').onclick = () => { if (window.__dmgBusy) { window.__dmgCancel = true; $('dmgBtn').disabled = true; $('dmgBtn').textContent = 'Cancelling…'; return; } if (window.__dmgChecking) { log('A .dmg is being checked. Press the button again when the check has finished.', 'w'); return; } desktopBuildAndSave('dmg'); };
+$('dmgBtn').onclick = () => { if (window.__dmgBusy) { window.__dmgCancel = true; $('dmgBtn').disabled = true; $('dmgBtn').textContent = 'Cancelling…'; return; } if (window.__dmgChecking) { log('A .dmg is being checked. Press the button again when the check has finished.', 'w'); return; } return desktopBuildAndSave('dmg'); };
 $('allBtn').onclick = async () => { // APK, then Windows .exe, then Windows .zip
   const b = $('allBtn'), apk = $('buildBtn'); if (apk.disabled) { log('Add your files first.', 'w'); return; }
   window.__h2aAll = true; b.disabled = true; b.textContent = 'APK (1 of 3)…';
@@ -3338,7 +3370,7 @@ $('allZipBtn').onclick = async () => {
     }
     const te = new TextEncoder(), items = [];
     for (const c of cap) { const d = c.bytes instanceof Blob ? new Uint8Array(await c.bytes.arrayBuffer()) : c.bytes instanceof Uint8Array ? c.bytes : new Uint8Array(c.bytes); items.push({ name: c.name, data: d }); }
-    const how = n => /\.apk$/i.test(n) ? 'Android phone: copy it over, open it, allow installs from this source.' : /\.exe$/i.test(n) ? 'Windows 10/11: double-click it.' : /linux/i.test(n) ? 'Linux: extract, then run ./run.sh' : /\.dmg$/i.test(n) ? 'Mac: open the .dmg and drag the app to Applications.' : /mac/i.test(n) ? 'Mac: open the .zip, drag the .app to Applications, right-click > Open the first time.' : /ios/i.test(n) ? 'iPhone / iPad: extract and upload to any HTTPS host, then Add to Home Screen in Safari.' : '';
+    const how = n => /\.apk$/i.test(n) ? 'Android phone: copy it over, open it, allow installs from this source.' : /\.exe$/i.test(n) ? 'Windows 10/11: double-click it.' : /linux/i.test(n) ? 'Linux: extract, then run ./run.sh' : /\.dmg$/i.test(n) ? 'Mac: open the .dmg and drag the app to Applications.' : /mac/i.test(n) ? 'Mac: open the .zip, drag the .app to Applications, open it (macOS asks once the first time; see READ ME FIRST.txt).' : /ios/i.test(n) ? 'iPhone / iPad: extract and upload to any HTTPS host, then Add to Home Screen in Safari.' : '';
     if (window.crypto && crypto.subtle) { // lets people check that a shared file arrived unchanged
       const sums = [];
       for (const i of items) sums.push(Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', i.data instanceof Blob ? await i.data.arrayBuffer() : i.data)), x => x.toString(16).padStart(2, '0')).join('') + '  ' + i.name);
@@ -4808,7 +4840,7 @@ $('testBtn').onclick = async () => {
   });
   await T('Mac disk window: layout file, hidden disk icon, custom-icon flag', async () => {
     const ds = dsStoreFile('My App \ud83d\ude80.app', 'READ ME FIRST.txt'), dv = new DataView(ds.buffer); as(ds.length === 0x4004 && String.fromCharCode(...ds.subarray(4, 8)) === 'Bud1', 'layout file header is wrong');
-    as(dv.getUint32(0x2004) === 0 && dv.getUint32(0x2008) === 5, 'layout page does not hold five records');
+    as(dv.getUint32(0x2004) === 0 && dv.getUint32(0x2008) === 7 && dv.getUint32(44) === 7, 'layout page does not hold seven records');
     as(/Iloc/.test(String.fromCharCode(...ds.subarray(0x2004, 0x2004 + 1500).filter(v => v < 128))), 'no icon positions in the layout file');
     const ic = enc('icns'.repeat(300)), E = [{ name: 'A.app/Contents/Info.plist', data: enc('<plist/>') }, { name: 'READ ME FIRST.txt', data: enc('r') }, { name: '.VolumeIcon.icns', data: ic }, { name: '.DS_Store', data: ds }];
     const z = await makeDmg(E, 'A'), r = await verifyDmg(z, E); as(r.length === 0, 'image with the hidden files failed: ' + r.join('; '));
@@ -6354,8 +6386,8 @@ setTimeout(()=>{const c=$('checkBtn'),run=c&&c.onclick;if(!run)return;
 // v0.0.4: added files are not kept after closing, so ask before leaving
 window.addEventListener('beforeunload', e => { if (files.length) { e.preventDefault(); e.returnValue = ''; } });
 let pvUrls = [], pvErr = 0;
-// Makes the sandboxed preview behave like the built app for things that work there but throw in a sandbox: cookies and history.pushState/replaceState. IndexedDB cannot be faked, so the first use shows one clear warning. Uses r(message, level) from the page shim.
-const PV_COMPAT = ';try{document.cookie="_p=1"}catch(e){var ck={};try{Object.defineProperty(document,"cookie",{configurable:true,get:function(){return Object.keys(ck).map(function(k){return k+"="+ck[k]}).join("; ")},set:function(v){var a=String(v).split(";")[0],i=a.indexOf("=");if(i<0)return;var k=a.slice(0,i).trim(),l=String(v).toLowerCase().replace(/ /g,"");if(l.indexOf("max-age=0")>-1||l.indexOf("max-age=-")>-1)delete ck[k];else ck[k]=a.slice(i+1).trim()}})}catch(x){}}' +
+// Makes the sandboxed preview behave like the built app for things that work there but throw (Chrome) or silently do nothing (Safari, the Mac app) in a sandbox: cookies and history.pushState/replaceState. IndexedDB cannot be faked, so the first use shows one clear warning. Uses r(message, level) from the page shim.
+const PV_COMPAT = ';try{document.cookie="_p=1";if(!/(^|; )_p=1/.test(document.cookie))throw 0;document.cookie="_p=;max-age=0"}catch(e){var ck={};try{Object.defineProperty(document,"cookie",{configurable:true,get:function(){return Object.keys(ck).map(function(k){return k+"="+ck[k]}).join("; ")},set:function(v){var a=String(v).split(";")[0],i=a.indexOf("=");if(i<0)return;var k=a.slice(0,i).trim(),l=String(v).toLowerCase().replace(/ /g,"");if(l.indexOf("max-age=0")>-1||l.indexOf("max-age=-")>-1)delete ck[k];else ck[k]=a.slice(i+1).trim()}})}catch(x){}}' +
   '["pushState","replaceState"].forEach(function(n){var o=history[n];history[n]=function(s,t,u){try{return o.apply(history,arguments)}catch(e){if(typeof u==="string"&&u.charAt(0)==="#")location.hash=u.slice(1);else r("history."+n+"("+String(u).slice(0,50)+") cannot run in the preview, which has no web address, so the page shows the wrong view here. In the built app it works, but a page opened or reloaded at that address finds no file. Route with #hash (location.hash) to be safe.","warn")}}});' +
   'try{var sw=navigator.serviceWorker}catch(e){try{Object.defineProperty(Navigator.prototype,"serviceWorker",{configurable:true,get:function(){return{controller:null,ready:new Promise(function(){}),register:function(){r("A service worker cannot run in the preview, and your app files already work offline in the built app, so no service worker is needed.","warn");var p=Promise.reject(new DOMException("Service workers are not used in this app","NotSupportedError"));p.catch(function(){});return p},getRegistration:function(){return Promise.resolve(undefined)},getRegistrations:function(){return Promise.resolve([])},addEventListener:function(){},removeEventListener:function(){}}}})}catch(x){}}' +
   'try{var IP=IDBFactory.prototype,io=IP.open,iw=0;IP.open=function(){if(!iw){iw=1;r("IndexedDB is blocked inside the preview, but it works in the built app. Build the APK to test it.","warn")}return io.apply(this,arguments)}}catch(e){};';

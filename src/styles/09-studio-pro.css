@@ -248,29 +248,9 @@
   }
 
   /* Clean wide Build utility buttons grid (3x2 full-width bento toolbar instead of stacked rows) */
-  html[data-uab-shell="app"][data-uab-view="build"] #main section.build .ui-buildgrid {
-    display: grid !important;
-    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
-    gap: 10px !important;
-  }
 
-  html[data-uab-shell="app"][data-uab-view="build"] #main section.build .ui-buildgrid > button:not([hidden]):not(#buildBtn):not(#pubBtn) {
-    grid-column: auto !important;
-    width: 100% !important;
-    min-height: 42px !important;
-  }
 
   /* Subtle dark embedded log terminal inside Build view */
-  html[data-uab-shell="app"] #log {
-    background: #090c12 !important;
-    color: #d1d9e6 !important;
-    border: 1px solid var(--line-strong) !important;
-    border-radius: 10px !important;
-    padding: 14px 16px !important;
-    font-family: var(--mono) !important;
-    font-size: 0.78rem !important;
-    line-height: 1.6 !important;
-  }
 
   /* Slim Desktop Bottom Status Bar (VS Code / Cursor chrome) */
   .uab-status-bar {

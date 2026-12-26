@@ -37,6 +37,24 @@ jobs:
       - name: Build Web/PWA artifact & platform configs
         run: node scripts/build-all.js --targets=web,android,windows,macos,linux,ios --config-only
 
+      - name: Build and verify all release packages (on a Mac this also opens the .dmg and starts the app)
+        run: |
+          node scripts/build-packages.js
+          node scripts/verify-packages.js
+        env:
+          UAB_ANDROID_KEY: ${{ runner.temp }}/ci-test-key.json
+
+      - name: Test every MCP tool in a hidden browser, and on a Mac in the packaged app
+        if: runner.os != 'Windows'
+        run: npm run test:mcp
+
+      - name: Test every feature through its real buttons
+        if: runner.os == 'Linux'
+        run: |
+          npm install --no-save --no-package-lock playwright
+          npx playwright install --with-deps chromium
+          npm run test:browser
+
       - name: Upload verified build report & Web/PWA artifact
         uses: actions/upload-artifact@v4
         with:

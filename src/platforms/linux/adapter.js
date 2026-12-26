@@ -1,4 +1,5 @@
 import { validateCommonProject } from '../adapter-contract.js';
+import { hasBuiltin, runBuiltin } from '../../services/build-service/builtin-build.js';
 import { toBytes } from '../../utils/bytes.js';
 import { slugify } from '../../utils/path-safety.js';
 
@@ -25,9 +26,9 @@ export function generateLinuxElectronConfig(project) {
 
 export const linuxAdapter = {
   id: 'linux',
-  name: 'Linux (tar.gz / AppImage / DEB / RPM / Flatpak / Snap)',
+  name: 'Linux',
   category: 'desktop',
-  formats: ['.tar.gz', 'AppImage', 'DEB', 'RPM', 'Flatpak', 'Snap'],
+  formats: ['.tar.gz', '.deb'],
   requiresExternalTools: false,
   externalRequirements: ['Linux host or Docker for native AppImage/DEB/RPM/Flatpak/Snap packaging'],
 
@@ -45,7 +46,7 @@ export const linuxAdapter = {
     return validateCommonProject({ project });
   },
 
-  async build({ project, mode, log, setProgress }) {
+  async build({ project, mode, log, setProgress, signal }) {
     if (mode === 'config') {
       setProgress(60, 'Generating Electron Builder Linux configuration...');
       const cfg = generateLinuxElectronConfig(project);
@@ -55,17 +56,10 @@ export const linuxAdapter = {
         artifacts: [{ name: `${slugify(project.name)}-electron-builder.linux.json`, mime: 'application/json', data }],
       };
     }
-    if (typeof globalThis.document !== 'undefined') {
-      const btn = globalThis.document.getElementById('linuxBtn');
-      if (btn && !btn.disabled) {
-        log('Delegating linuxBtn to built-in Linux .tar.gz packager.');
-        btn.click();
-        return {
-          status: 'delegated',
-          message: 'Triggered built-in Linux packager (linuxBtn). Check the Build Log for output.',
-          artifacts: [],
-        };
-      }
+    const packager = mode === 'deb' ? 'debBtn' : 'linuxBtn';
+    if (hasBuiltin(packager)) {
+      setProgress(45, 'Packaging...');
+      return { artifacts: await runBuiltin(packager, { log, signal }) };
     }
     return {
       status: 'unavailable',

@@ -1,4 +1,5 @@
 import { validateCommonProject } from '../adapter-contract.js';
+import { hasBuiltin, runBuiltin } from '../../services/build-service/builtin-build.js';
 import { toBytes } from '../../utils/bytes.js';
 import { slugify } from '../../utils/path-safety.js';
 
@@ -23,9 +24,9 @@ export function generateIosCapacitorConfig(project, config = {}) {
 
 export const iosAdapter = {
   id: 'ios',
-  name: 'iOS (Web App / Xcode Kit / IPA)',
+  name: 'iOS',
   category: 'mobile',
-  formats: ['iOS Web App .zip', 'Xcode Kit .zip', 'Capacitor iOS Config', 'IPA (via Xcode on macOS)'],
+  formats: ['Xcode kit (.zip)', 'Home Screen web app (.zip)'],
   requiresExternalTools: true,
   externalRequirements: ['macOS', 'Xcode', 'Apple Developer Account & Provisioning Profile'],
 
@@ -45,7 +46,7 @@ export const iosAdapter = {
     return validateCommonProject({ project });
   },
 
-  async build({ project, config, mode, log, setProgress }) {
+  async build({ project, config, mode, log, setProgress, signal }) {
     if (mode === 'config') {
       setProgress(60, 'Generating Capacitor iOS configuration...');
       const cfg = generateIosCapacitorConfig(project, config);
@@ -55,18 +56,10 @@ export const iosAdapter = {
         artifacts: [{ name: `${slugify(project.name)}-capacitor.ios.json`, mime: 'application/json', data }],
       };
     }
-    if (typeof globalThis.document !== 'undefined') {
-      const btnId = mode === 'pwa' ? 'iosPwa' : 'iosKit';
-      const btn = globalThis.document.getElementById(btnId);
-      if (btn && !btn.disabled) {
-        log(`Delegating ${btnId} to built-in iOS project generator.`);
-        btn.click();
-        return {
-          status: 'delegated',
-          message: `Triggered built-in iOS export (${btnId}). Remember: final IPA signing & App Store uploads require macOS + Xcode.`,
-          artifacts: [],
-        };
-      }
+    const packager = mode === 'pwa' ? 'iosPwa' : 'iosKit';
+    if (hasBuiltin(packager)) {
+      setProgress(45, 'Packaging...');
+      return { artifacts: await runBuiltin(packager, { log, signal }) };
     }
     return {
       status: 'unavailable',

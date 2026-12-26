@@ -1,21 +1,23 @@
 #!/usr/bin/env node
 /**
  * Standalone Binary, Icon, Metadata & Checksum Verifier
- * for all 10 Universal App Builder release packages in ./releases/.
+ * for all 11 Universal App Builder release packages in ./releases/.
  */
 
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import zlib from 'node:zlib';
-import vm from 'node:vm';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { execFileSync } from 'node:child_process';
+import os from 'node:os';
+import { pathToFileURL } from 'node:url';
 import { listZipEntries } from '../src/utils/zip-utils.js';
 import { formatBytes } from '../src/utils/bytes.js';
+import { ROOT, loadEngines } from './lib/engines.js';
+import { testDmg } from './uab.js';
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT_DIR = path.join(ROOT, 'releases');
-const VER = '0.0.1';
+const VER = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version;
 const SLUG = 'universal-app-builder';
 
 function sha256(buf) {
@@ -112,37 +114,6 @@ function parseTarEntries(tarBytes) {
     map.set(fullName, { data, mode });
   }
   return map;
-}
-
-function loadVerifiers() {
-  const apkCoreSrc = fs.readFileSync(path.join(ROOT, 'src/platforms/android/apk-core.js'), 'utf8');
-  const appLines = fs.readFileSync(path.join(ROOT, 'src/features/legacy-app/app-controller.js'), 'utf8').split(/\r?\n/);
-  const winStart = appLines.findIndex((l) => /^const EXE_B64\s*=/.test(l));
-  const winEnd = appLines.findIndex((l) => /^function exeReadme\(/.test(l));
-  const icnsIdx = appLines.findIndex((l) => /^function icnsFromPng\(/.test(l));
-  const deskEnd = appLines.findIndex((l) => /^async function desktopBuildAndSave\(/.test(l));
-  const winSlice = appLines.slice(winStart, winEnd).join('\n');
-  const deskSlice = appLines.slice(icnsIdx, deskEnd).join('\n');
-  const sandbox = {
-    TextEncoder, TextDecoder, Uint8Array, Uint16Array, Uint32Array, Int32Array,
-    ArrayBuffer, DataView, CompressionStream, DecompressionStream, Response, Blob,
-    crypto: globalThis.crypto, atob: globalThis.atob, btoa: globalThis.btoa,
-    setTimeout, clearTimeout, console, Math, Date, Number, String, Boolean,
-    Array, Object, Map, Set, RegExp, Error, Promise, JSON, parseInt, isFinite,
-    encodeURIComponent, decodeURIComponent, window: {},
-    te: new TextEncoder(),
-    enc: (s) => new TextEncoder().encode(String(s)),
-    xe: (s) => String(s),
-    b64: { enc: (u) => Buffer.from(u).toString('base64'), dec: (s) => new Uint8Array(Buffer.from(s, 'base64')) },
-    plainName: (s) => String(s),
-    urlPath: (p) => p,
-    sq: (s) => `'${s}'`,
-    fmt: (n) => formatBytes(n),
-    log: () => {},
-  };
-  vm.createContext(sandbox);
-  vm.runInContext(`${apkCoreSrc}\n${winSlice}\n${deskSlice}\nthis.__V = { ApkCore, parseExe, peChecksum, verifyDmg };`, sandbox);
-  return sandbox.__V;
 }
 
 function extractApkV2Spki(apk) {
@@ -302,7 +273,7 @@ async function readDmgCatalogSummary(dmgBytes) {
 }
 
 async function main() {
-  const { ApkCore, parseExe, peChecksum, verifyDmg } = loadVerifiers();
+  const { ApkCore, parseExe, peChecksum, verifyDmg } = loadEngines();
   const sumsText = fs.readFileSync(path.join(OUT_DIR, 'SHA256SUMS.txt'), 'utf8');
   const expectedSums = new Map(
     sumsText.trim().split(/\r?\n/).map((line) => {
@@ -431,14 +402,22 @@ async function main() {
   }
   const macIcon512 = pngInfo(ic09Data);
   assert(macIcon512 && macIcon512.width === 512 && macIcon512.colorType === 6, 'macOS .app squircle icon should be 512x512 RGBA');
-  const macLaunch = new TextDecoder().decode(macMap.get(`${macRoot}MacOS/launcher`).data);
-  assert(macLaunch.startsWith('#!/bin/bash\n') && !macLaunch.includes('\r\n'), 'macOS launcher must start with #!/bin/bash LF');
+  const macLaunch = Buffer.from(macMap.get(`${macRoot}MacOS/launcher`).data);
+  assert(macLaunch.readUInt32BE(0) === 0xcafebabe && macLaunch.readUInt32BE(4) === 2, 'macOS launcher must be a native program for Apple Silicon and Intel');
+  assert(macMap.has(`${macRoot}_CodeSignature/CodeResources`), 'macOS .app is not signed');
+  if (process.platform === 'darwin') {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'uab-verify-'));
+    try {
+      execFileSync('ditto', ['-x', '-k', path.join(OUT_DIR, macZipName), tmp]);
+      execFileSync('codesign', ['--verify', '--deep', '--strict', path.join(tmp, 'Universal App Builder.app')], { stdio: 'pipe' });
+    } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+  }
   assert((macMap.get(`${macRoot}MacOS/launcher`).mode & 0o777) === 0o755, 'macOS launcher must be 0o755');
   assert((macMap.get(`${macRoot}Info.plist`).mode & 0o777) === 0o644, 'macOS Info.plist must be 0o644');
   assertHtmlRefsPresent(macMap, `${macRoot}Resources/app/`, 'macOS .app');
   const macReadme = new TextDecoder().decode(macMap.get('READ ME FIRST.txt').data);
   assert(!/HTML to APK/i.test(macReadme), 'macOS README still contains stale "HTML to APK"');
-  ok(macZipName, `${formatBytes(macZip.length)} · 0o755/0o644 modes + 11-chunk RGBA .icns · 0 missing refs`);
+  ok(macZipName, `${formatBytes(macZip.length)} · native universal program, signed, 0o755/0o644 modes · 0 missing refs`);
 
   // 7. macOS .dmg
   const dmgName = `${SLUG}-v${VER}-macos.dmg`;
@@ -458,10 +437,12 @@ async function main() {
   assert(dmgCat.unixYear >= 2024, `DMG HFS+ timestamp year looks wrong: ${dmgCat.unixYear}`);
   const dmgReadme = new TextDecoder().decode(dmgCat.files.get('READ ME FIRST.txt').data);
   assert(!/HTML to APK/i.test(dmgReadme), 'DMG README still contains stale "HTML to APK"');
-  ok(dmgName, `${formatBytes(dmg.length)} · verifyDmg 0 problems · VolumeIcon+bg(1200x800)+DS_Store · year=${dmgCat.unixYear}`);
+  let opened = 'macOS checks skipped here';
+  if (process.platform === 'darwin') { const t = await testDmg(path.join(OUT_DIR, dmgName)); opened = `opened, signature valid, app started ("${t.title}")`; }
+  ok(dmgName, `${formatBytes(dmg.length)} · verifyDmg 0 problems · ${opened} · VolumeIcon+bg(1200x800)+DS_Store · year=${dmgCat.unixYear}`);
 
   // 8. Linux .tar.gz
-  const linuxName = `${SLUG}-v${VER}-linux-x64.tar.gz`;
+  const linuxName = `${SLUG}-v${VER}-linux.tar.gz`;
   const linux = readPkg(linuxName);
   assert(linux[0] === 0x1f && linux[1] === 0x8b, 'Linux archive invalid gzip header');
   const linuxTar = zlib.gunzipSync(Buffer.from(linux.buffer, linux.byteOffset, linux.length));
@@ -476,11 +457,24 @@ async function main() {
   assert(!/HTML to APK/i.test(lReadme), 'Linux README still contains stale "HTML to APK"');
   ok(linuxName, `${formatBytes(linux.length)} · gzip+ustar OK · icon=512px · StartupWMClass · clean README`);
 
+  // Linux .deb
+  const debName = `${SLUG}-v${VER}-linux.deb`;
+  const deb = Buffer.from(readPkg(debName));
+  assert(deb.subarray(0, 8).toString() === '!<arch>\n', 'DEB is not an ar archive');
+  const parts = {};
+  for (let o = 8; o + 60 <= deb.length;) { const n = deb.subarray(o, o + 16).toString().trim().replace(/\/$/, ''); const size = Number(deb.subarray(o + 48, o + 58).toString()); parts[n] = deb.subarray(o + 60, o + 60 + size); o += 60 + size + (size % 2); }
+  assert(Object.keys(parts).join() === 'debian-binary,control.tar.gz,data.tar.gz' && parts['debian-binary'].toString() === '2.0\n', 'DEB members are wrong');
+  const control = new TextDecoder().decode(parseTarEntries(zlib.gunzipSync(parts['control.tar.gz'])).get('./control').data);
+  assert(['Package:', 'Version:', 'Architecture:', 'Maintainer:', 'Description:'].every((k) => control.includes(k)), 'DEB control file incomplete');
+  const debFiles = parseTarEntries(zlib.gunzipSync(parts['data.tar.gz']));
+  assert([...debFiles.keys()].some((k) => k.startsWith('./usr/share/applications/') && k.endsWith('.desktop')), 'DEB has no menu entry');
+  ok(debName, `${formatBytes(deb.length)} · control + data OK · menu entry`);
+
   // 9. Web / PWA ZIP
   const pwaName = `${SLUG}-v${VER}-pwa.zip`;
   const pwa = readPkg(pwaName);
   const pwaMap = parseZipFileMap(pwa);
-  assert(pwaMap.has('manifest.webmanifest') && pwaMap.has('sw.js') && pwaMap.has('src/universal-bundle.js') && pwaMap.has('READ-ME-FIRST-WEB.txt'), 'PWA ZIP missing core files');
+  assert(pwaMap.has('manifest.webmanifest') && pwaMap.has('sw.js') && pwaMap.has('src/universal-bundle.js') && pwaMap.has('README-PWA.txt'), 'PWA ZIP missing core files');
   assertHtmlRefsPresent(pwaMap, '', 'PWA');
   const pwaSwText = new TextDecoder().decode(pwaMap.get('sw.js').data);
   assert(pwaSwText.includes('./src/universal-bundle.js') && pwaSwText.includes('./src/styles/10-top-level-polish.css'), 'PWA sw.js missing bundle or CSS precache entries');
@@ -503,7 +497,7 @@ async function main() {
   assertHtmlRefsPresent(iosMap, 'www/', 'iOS Kit');
   ok(iosName, `${formatBytes(ios.length)} · AppIcon.appiconset (5 opaque RGB) + 0 missing refs`);
 
-  console.log(`\nALL ${passed} / 10 RELEASE PACKAGES PASSED FULL BINARY, ICON, METADATA & SHA-256 VERIFICATION.`);
+  console.log(`\nALL ${passed} / 11 RELEASE PACKAGES PASSED FULL BINARY, ICON, METADATA & SHA-256 VERIFICATION.`);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

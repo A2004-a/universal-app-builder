@@ -13,19 +13,31 @@ import { createUniversalApp } from '../../src/app.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
-test('Feature inventory JSON matches extracted manifest counts and consolidated README exists', () => {
-  const readmePath = path.join(ROOT, 'README.md');
-  assert.ok(fs.existsSync(readmePath));
-  const readme = fs.readFileSync(readmePath, 'utf8');
-  assert.ok(readme.includes('Complete Documentation Index'));
-  assert.ok(readme.includes('Feature Gap Analysis'));
-  assert.ok(readme.includes('Feature Migration Matrix'));
+test('Feature inventory JSON matches extracted manifest counts and the history is kept', () => {
+  const history = fs.readFileSync(path.join(ROOT, 'docs/HISTORY.md'), 'utf8');
+  assert.ok(history.includes('Feature Gap Analysis'));
+  assert.ok(history.includes('Feature Migration Matrix'));
   const inv = JSON.parse(fs.readFileSync(path.join(ROOT, 'docs/audit/feature-inventory.json'), 'utf8'));
   const ext = JSON.parse(fs.readFileSync(path.join(ROOT, 'src/types/extraction-manifest.json'), 'utf8'));
   assert.equal(inv.counts.styleBlocks, ext.styleBlocks);
   assert.equal(inv.counts.scriptBlocks, ext.scriptBlocks);
   assert.ok(inv.features.length >= 35);
   assert.ok(inv.features.every((f) => f.preserved === true));
+});
+
+test('Every link and picture in the documents leads somewhere, and the README matches the version', () => {
+  const heads = (t) => new Set([...t.replace(/```[\s\S]*?```/g, '').matchAll(/^#+ (.+)$/gm)].map((m) => m[1].toLowerCase().replace(/[^\p{L}\p{N}_\- ]/gu, '').replace(/ /g, '-')));
+  for (const doc of ['README.md', 'CHANGELOG.md', 'docs/GUIDE.md', 'docs/MCP.md', 'docs/AUDIT.md', 'docs/HISTORY.md']) {
+    const text = fs.readFileSync(path.join(ROOT, doc), 'utf8'); const plain = text.replace(/```[\s\S]*?```/g, '').replace(/`[^`\n]*`/g, '');
+    for (const [, a, b] of plain.matchAll(/\]\(([^)\s]+)\)|(?:src|href|srcset)="([^"]+)"/g)) {
+      const link = a || b; if (/^(https?|mailto):/.test(link)) continue;
+      const [file, hash] = link.split('#'); const target = file ? path.resolve(ROOT, path.dirname(doc), file) : path.join(ROOT, doc);
+      assert.ok(fs.existsSync(target), `${doc}: ${link} does not exist`);
+      if (hash) assert.ok(heads(fs.readFileSync(target, 'utf8')).has(hash), `${doc}: there is no heading for ${link}`);
+    }
+  }
+  const { version } = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+  for (const [, v] of fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8').matchAll(/releases\/download\/v([\d.]+)\//g)) assert.equal(v, version);
 });
 
 test('StateStore supports immutable snapshots, subscribe, undo, and redo', () => {

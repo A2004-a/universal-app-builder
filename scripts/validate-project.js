@@ -4,11 +4,27 @@
  * Checks required modules, linked assets in index.html, JSON configs, and DOM ID parity.
  */
 
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+
+/** Every local file the page needs to start: what index.html links to, plus all modules reachable from it. */
+export function startupFiles(root = ROOT) {
+  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  const found = new Set(['index.html']);
+  const visit = (rel) => {
+    if (found.has(rel) || !fs.existsSync(path.join(root, rel))) return;
+    found.add(rel);
+    if (!rel.endsWith('.js')) return;
+    const code = fs.readFileSync(path.join(root, rel), 'utf8');
+    for (const m of code.matchAll(/^\s*(?:import|export)\s[^'"]*?from\s+['"](\.[^'"]+)['"]/gm)) visit(path.posix.normalize(path.posix.join(path.posix.dirname(rel), m[1])));
+  };
+  for (const m of html.matchAll(/\b(?:src|href)="\.\/([^"#?]+)"/g)) visit(m[1]);
+  return [...found].sort();
+}
 
 export function validateProject() {
   const errors = [];
@@ -45,6 +61,9 @@ export function validateProject() {
     'src/styles/05-universal-builder.css',
     'src/styles/06-platform-ui.css',
     'src/styles/07-native-app-shell.css',
+    'src/platforms/macos/host-payload.js',
+    'src/platforms/macos/native-bundle.js',
+    'public/packaging/dmg-background.png',
     'src/core/platform-ui.js',
     'src/core/app-shell.js',
     'build/android/capacitor.config.json',
@@ -73,6 +92,21 @@ export function validateProject() {
       }
     }
   }
+
+  // The service worker must list every start-up file, or the first offline start shows a broken page
+  const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
+  for (const f of startupFiles()) if (!sw.includes(`'./${f}'`)) errors.push(`sw.js does not keep ${f} for offline use`);
+
+  // One version everywhere
+  const { version } = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+  for (const [f, text] of [['src/core/application.js', `version: '${version}'`], ['src/core/bootstrap/early-body.js', `H2A_VERSION='${version}'`], ['sw.js', `uab-shell-v${version}`]]) {
+    if (!fs.readFileSync(path.join(ROOT, f), 'utf8').includes(text)) errors.push(`${f} does not say version ${version}`);
+  }
+
+  // The embedded Mac program must match its source
+  const host = fs.readFileSync(path.join(ROOT, 'src/platforms/macos/host-payload.js'), 'utf8');
+  const hash = crypto.createHash('sha256').update(fs.readFileSync(path.join(ROOT, 'native/macos/Host.swift'), 'utf8').replace(/\r\n/g, '\n')).digest('hex');
+  if (!host.includes(hash)) errors.push('native/macos/Host.swift changed: run "npm run build:mac-host" on a Mac');
 
   // Validate all JSON config files
   const jsonFiles = [

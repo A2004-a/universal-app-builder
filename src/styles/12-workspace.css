@@ -1,0 +1,380 @@
+/* ==========================================================================
+   Workspace design. Loaded last; it sets the final colours, type and layout.
+   Steps on the left, the current step in the middle, your app on the right.
+   One accent (the teal of the logo) marks the main action and finished steps.
+   ========================================================================== */
+
+/* ---------- 1. Colours and sizes ---------- */
+html[data-uab-shell="app"] {
+  --bg: #181a1e; --chrome: #1d2025; --panel: #21242a; --panel2: #282c33; --panel3: #323740;
+  --line: #353a43; --line-strong: #4a515d; --ctl-line: #6d7685;
+  --text: #eceef1; --text-2: #c6cbd3; --muted: #9ca4b0;
+  --accent: #4ecab2; --accent2: #4ecab2; --accent-hover: #6ad8c2; --accent-ink: #05231d; --accent-text: #74dcc8; --accent-soft: rgba(78, 202, 178, 0.13);
+  --ok: #62d3a0; --ok-soft: rgba(98, 211, 160, 0.13); --warn: #f0b95b; --warn-soft: rgba(240, 185, 91, 0.12); --err: #f58a83; --err-soft: rgba(245, 138, 131, 0.12);
+  --grad: var(--accent); --glow: none; --sh: none; --shadow-card: none; --shadow-sm: none; --dot: transparent;
+  --radius: 10px; --radius-sm: 8px;
+  --font-ui: system-ui, -apple-system, "Segoe UI Variable Text", "Segoe UI", Roboto, sans-serif;
+  --fs-s: 0.8125rem; --fs: 0.875rem; --fs-l: 1rem; --fs-xl: 1.5rem;
+}
+html[data-uab-shell="app"][data-theme="light"] {
+  --bg: #f7f8f8; --chrome: #eef0f1; --panel: #ffffff; --panel2: #f0f2f3; --panel3: #e4e8ea;
+  --line: #dce0e3; --line-strong: #bcc3c9; --ctl-line: #7b858f;
+  --text: #171a1e; --text-2: #3a414a; --muted: #5a636e;
+  --accent: #0b7566; --accent2: #0b7566; --accent-hover: #085e52; --accent-ink: #ffffff; --accent-text: #0a6557; --accent-soft: rgba(11, 117, 102, 0.09);
+  --ok: #0b7048; --ok-soft: rgba(11, 112, 72, 0.09); --warn: #8a5200; --warn-soft: rgba(196, 124, 10, 0.1); --err: #b3261e; --err-soft: rgba(179, 38, 30, 0.07);
+}
+html[data-uab-shell="app"] body { background: var(--bg) !important; color: var(--text); font-family: var(--font-ui) !important; }
+html[data-uab-shell="app"] ::selection { background: var(--accent); color: var(--accent-ink); }
+.uab-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+html[data-uab-shell="app"] :focus-visible { outline: 2px solid var(--accent-text) !important; outline-offset: 2px !important; box-shadow: none !important; }
+
+/* ---------- 2. Title bar ---------- */
+html[data-uab-shell="app"] body > header { background: var(--chrome) !important; border: 0 !important; border-bottom: 1px solid var(--line) !important; box-shadow: none !important; }
+html[data-uab-shell="app"] body > header::after { content: none !important; }
+html[data-uab-shell="app"] body > header .logo { box-shadow: none !important; }
+html[data-uab-shell="app"] #featBtn, html[data-uab-shell="app"] #textBig, html[data-uab-shell="app"] .uab-canvas::before { display: none !important; }
+html[data-uab-shell="app"] body > header button { background: transparent !important; border: 1px solid transparent !important; border-radius: 8px !important; color: var(--text-2) !important; box-shadow: none !important; }
+html[data-uab-shell="app"] body > header button:hover { background: var(--panel2) !important; color: var(--text) !important; }
+html[data-uab-shell="app"] body > header .uab-cmd-trigger { background: var(--panel) !important; border-color: var(--line) !important; color: var(--muted) !important; }
+
+/* ---------- 3. Frame ---------- */
+html[data-uab-shell="app"] .uab-shell { background: var(--bg) !important; }
+html[data-uab-shell="app"] .uab-canvas { background: none !important; }
+.uab-vh-title { margin: 0 !important; font-size: var(--fs-xl) !important; line-height: 1.2 !important; font-weight: 650 !important; letter-spacing: -0.018em !important; color: var(--text) !important; }
+.uab-vh-desc { margin: 4px 0 0 !important; max-width: 60ch; font-size: var(--fs) !important; line-height: 1.45 !important; color: var(--muted) !important; }
+html[data-uab-shell="app"] .uab-view-header { display: block !important; border: 0 !important; padding: 0 !important; margin: 0 auto 22px !important; }
+
+@media screen and (min-width: 861px) {
+  html[data-uab-shell="app"] .uab-shell { grid-template-columns: 204px minmax(0, 1fr) !important; }
+  html[data-uab-shell="app"] .uab-canvas { padding: 30px 36px 0 !important; display: flex; flex-direction: column; }
+  html[data-uab-shell="app"] .uab-canvas > * { width: 100% !important; max-width: 760px !important; margin-inline: auto !important; flex: none; }
+  html[data-uab-shell="app"]:is([data-uab-view="studio"], [data-uab-view="all"]) .uab-canvas > * { max-width: 1160px !important; }
+  html[data-uab-shell="app"]:not([data-uab-view="studio"], [data-uab-view="all"]) .uab-canvas > #main { max-width: 760px !important; }
+  html[data-uab-shell="app"] .uab-canvas > #main, html[data-uab-shell="app"] .uab-canvas > #universalBuilderRoot { padding-bottom: 40px !important; }
+  html[data-uab-shell="app"][data-uab-view="studio"] #main { padding: 0 !important; }
+}
+@media screen and (min-width: 1180px) {
+  html[data-uab-shell="app"]:is([data-uab-view="files"], [data-uab-view="details"], [data-uab-view="key"], [data-uab-view="build"]) .uab-shell { grid-template-columns: 204px minmax(0, 1fr) 332px !important; }
+}
+
+/* Steps */
+.uab-app-rail { background: var(--chrome) !important; border-right: 1px solid var(--line) !important; padding: 14px 10px !important; gap: 14px !important; }
+html[data-uab-shell="app"] .uab-rail-nav { gap: 2px !important; }
+html[data-uab-shell="app"] .uab-rail-sep { height: 1px; margin: 12px 10px !important; background: var(--line) !important; }
+html[data-uab-shell="app"] .uab-rail-btn { display: grid !important; grid-template-columns: 24px 1fr !important; gap: 10px !important; align-items: center; min-height: 38px !important; padding: 0 10px !important; border: 0 !important; border-radius: 8px !important; background: transparent !important; box-shadow: none !important; color: var(--text-2) !important; font-size: var(--fs) !important; font-weight: 500 !important; }
+html[data-uab-shell="app"] .uab-rail-btn:hover { background: var(--panel2) !important; }
+html[data-uab-shell="app"] .uab-rail-btn.is-active { background: var(--panel3) !important; color: var(--text) !important; font-weight: 600 !important; }
+.uab-rail-ico { display: grid; place-items: center; color: var(--muted); }
+.uab-rail-num { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid var(--ctl-line); font-size: 0.72rem; color: var(--text-2); }
+.uab-rail-num b { font-weight: 650; font-variant-numeric: tabular-nums; }
+.uab-rail-num svg { display: none; stroke-width: 3; }
+.is-active .uab-rail-num { border-color: var(--text); color: var(--text); }
+.is-done .uab-rail-num { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.is-done .uab-rail-num b { display: none; }
+.is-done .uab-rail-num svg { display: block; }
+html[data-uab-shell="app"] .uab-proj-card { display: grid !important; grid-template-columns: 30px 1fr !important; align-items: center; gap: 10px !important; width: 100%; min-height: 46px !important; padding: 6px 8px !important; border: 0 !important; border-radius: 8px !important; background: transparent !important; box-shadow: none !important; text-align: left; }
+html[data-uab-shell="app"] .uab-proj-card:hover { background: var(--panel2) !important; }
+html[data-uab-shell="app"] .uab-pc-icon { width: 30px !important; height: 30px !important; border: 0 !important; border-radius: 7px !important; box-shadow: none !important; background: none !important; }
+html[data-uab-shell="app"] .uab-pc-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs) !important; font-weight: 650 !important; color: var(--text) !important; }
+
+/* Next step */
+.uab-next { display: flex; align-items: center; gap: 8px; }
+.uab-next[hidden] { display: none; }
+.uab-next-note { flex: 1; margin: 0; font-size: var(--fs-s); line-height: 1.4; color: var(--muted); text-wrap: pretty; }
+html[data-uab-shell="app"] .uab-next button { min-height: 38px; padding: 0 16px; border-radius: 8px; border: 1px solid var(--line-strong); background: transparent; color: var(--text); font: 600 var(--fs) var(--font-ui); box-shadow: none; }
+html[data-uab-shell="app"] .uab-next button[hidden] { display: none; }
+html[data-uab-shell="app"] .uab-next .uab-next-go { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+html[data-uab-shell="app"] .uab-next .uab-next-go:hover:not(:disabled) { background: var(--accent-hover); }
+html[data-uab-shell="app"] .uab-next .uab-next-go:disabled { background: var(--panel3); border-color: transparent; color: var(--muted); cursor: default; }
+@media screen and (min-width: 861px) {
+  html[data-uab-shell="app"] .uab-canvas > .uab-next { position: sticky; bottom: 0; margin-top: auto !important; padding: 12px 0; background: var(--bg); border-top: 1px solid var(--line); z-index: 5; }
+}
+
+/* ---------- 4. Your app (right) ---------- */
+.uab-inspector { display: none; }
+@media screen and (min-width: 1180px) {
+  html[data-uab-shell="app"]:is([data-uab-view="files"], [data-uab-view="details"], [data-uab-view="key"], [data-uab-view="build"]) .uab-inspector { display: flex; flex-direction: column; gap: 22px; min-height: 0; overflow-y: auto; padding: 22px 20px; background: var(--chrome); border-left: 1px solid var(--line); }
+}
+.insp-device { display: flex; flex-direction: column; align-items: center; gap: 14px; }
+.insp-device[hidden] { display: none; }
+.insp-screen { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; width: 172px; aspect-ratio: 9 / 17.5; padding: 16px; border-radius: 26px; border: 5px solid #0c0d0f; outline: 1px solid var(--line-strong); }
+.insp-icon { width: 78px; height: 78px; border-radius: 19px; }
+.insp-name { max-width: 100%; font-size: var(--fs); font-weight: 600; text-align: center; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+html[data-uab-shell="app"] .insp-run { min-height: 36px; padding: 0 16px; border-radius: 8px; border: 1px solid var(--line-strong); background: var(--panel); color: var(--text); font: 600 var(--fs-s) var(--font-ui); box-shadow: none; }
+html[data-uab-shell="app"] .insp-run:hover:not(:disabled) { background: var(--panel3); }
+html[data-uab-shell="app"] .insp-run:disabled { border-color: transparent; background: transparent; color: var(--muted); opacity: 1; cursor: default; }
+.insp-slot:empty { display: none; }
+.insp-head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 6px; }
+.insp-head h3 { margin: 0; font-size: var(--fs); font-weight: 650; }
+.insp-count { font-size: var(--fs-s); color: var(--muted); font-variant-numeric: tabular-nums; }
+.insp-list { list-style: none; margin: 0; padding: 0; }
+.insp-list li { position: relative; padding-left: 26px; font-size: var(--fs-s); line-height: 1.4; }
+.insp-list li::before { content: ""; position: absolute; left: 1px; top: 9px; width: 13px; height: 13px; border: 1.5px solid var(--ctl-line); border-radius: 50%; }
+.insp-list .done::before { background: var(--accent); border-color: var(--accent); }
+.insp-list .done::after { content: ""; position: absolute; left: 6.5px; top: 11.5px; width: 3px; height: 6px; border: solid var(--accent-ink); border-width: 0 1.75px 1.75px 0; transform: rotate(45deg); }
+.insp-list span { display: block; padding: 7px 0; color: var(--muted); }
+html[data-uab-shell="app"] .insp-list button { display: block; width: 100%; min-height: 0; padding: 7px 0; border: 0; background: none; box-shadow: none; color: var(--text); font: 400 var(--fs-s)/1.4 var(--font-ui); text-align: left; }
+html[data-uab-shell="app"] .insp-list button:hover { color: var(--accent-text); text-decoration: underline; text-underline-offset: 3px; }
+.insp-facts { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 0; padding-top: 16px; border-top: 1px solid var(--line); font-size: var(--fs-s); }
+.insp-facts dt { color: var(--muted); }
+.insp-facts dd { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; color: var(--text-2); font-variant-numeric: tabular-nums; }
+@media screen and (min-width: 1180px) { html[data-uab-shell="app"]:not([data-uab-view="all"]) #shareReady { display: none !important; } }
+
+/* ---------- 5. Page content: no box around the whole page, one shape for every control ---------- */
+html[data-uab-shell="app"] body main section[data-uab-view], html[data-uab-shell="app"] body .uab-card { background: none !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; padding: 0 !important; }
+html[data-uab-shell="app"] body .uab-card::before { content: none !important; }
+html[data-uab-shell="app"]:not([data-uab-view="all"]) body main section[data-uab-view] > h2:first-of-type { display: none !important; }
+html[data-uab-shell="app"] body main :is(button, label.btn, a.btn), html[data-uab-shell="app"] body .uab-card .uab-btn {
+  width: auto; min-height: 36px !important; margin: 0; padding: 0 14px !important; border-radius: 8px !important; font-size: var(--fs-s) !important; font-weight: 550 !important; line-height: 1.25 !important; box-shadow: none !important; transform: none !important;
+}
+html[data-uab-shell="app"] body main :is(button, label.btn, a.btn):not(.primary, .bl-main, .bl-all, #buildBtn, .setRow, #iconDrop, #keyNew, .x):not([data-c], [data-bg], [data-ic]) { background: var(--panel) !important; border: 1px solid var(--line-strong) !important; color: var(--text) !important; }
+html[data-uab-shell="app"] body main :is(button, label.btn, a.btn):not(.primary, .bl-main, .bl-all, #buildBtn, .setRow, #iconDrop, #keyNew, [data-bg], [data-ic]):not(:disabled):hover { background: var(--panel3) !important; }
+html[data-uab-shell="app"] body main button:disabled { opacity: 0.5 !important; cursor: default !important; }
+html[data-uab-shell="app"] body main :is(input:not([type="checkbox"], [type="radio"], [type="color"], [type="range"]), select, textarea), html[data-uab-shell="app"] body dialog :is(input:not([type="checkbox"], [type="radio"], [type="color"], [type="range"]), select, textarea) { min-height: 40px !important; border-radius: 8px !important; border: 1px solid var(--line-strong) !important; background-color: var(--panel) !important; color: var(--text) !important; font-size: 0.9375rem !important; box-shadow: none !important; }
+html[data-uab-shell="app"] body main :is(input, textarea)::placeholder { color: var(--muted) !important; opacity: 1; }
+html[data-uab-shell="app"] body main label.f > span:first-child { font-size: var(--fs-s) !important; font-weight: 600 !important; color: var(--text-2) !important; }
+html[data-uab-shell="app"] body main :is(.hint, .oh) { font-size: var(--fs-s) !important; line-height: 1.45 !important; color: var(--muted) !important; }
+
+/* Folding sections are rows between hairlines */
+html[data-uab-shell="app"] body main section > details, html[data-uab-shell="app"] body main details.grp { margin: 0 !important; padding: 0 !important; border: 0 !important; border-top: 1px solid var(--line) !important; border-radius: 0 !important; background: none !important; box-shadow: none !important; }
+html[data-uab-shell="app"] body main section > details > summary { min-height: 48px !important; padding: 0 2px !important; margin: 0 !important; font-size: var(--fs) !important; font-weight: 600 !important; color: var(--text) !important; background: none !important; border-radius: 6px !important; }
+html[data-uab-shell="app"] body main section > details > summary:hover { color: var(--accent-text) !important; }
+html[data-uab-shell="app"] body main section > details[open] { padding-bottom: 18px !important; }
+
+/* ---------- 6. Files ---------- */
+html[data-uab-shell="app"] body .privacy { display: flex !important; border: 0 !important; background: none !important; padding: 0 !important; margin: 0 0 14px !important; font-size: var(--fs-s) !important; }
+html[data-uab-shell="app"] body #drop { border: 1.5px dashed var(--ctl-line) !important; border-radius: 12px !important; background: var(--panel) !important; box-shadow: none !important; color: var(--text) !important; font-size: var(--fs-l) !important; }
+html[data-uab-shell="app"] body #drop > .row { display: flex !important; flex-wrap: wrap; justify-content: center; gap: 8px !important; width: auto; margin-top: 14px !important; }
+html[data-uab-shell="app"] body #drop > .row > * { flex: 0 0 auto !important; width: auto !important; }
+html[data-uab-shell="app"] body #drop > .row > .btn:first-child { background: var(--accent) !important; border-color: var(--accent) !important; color: var(--accent-ink) !important; }
+html[data-uab-shell="app"] body #drop::before { background-color: var(--accent-soft) !important; box-shadow: none !important; }
+html[data-uab-shell="app"] body main .files { border: 1px solid var(--line) !important; border-radius: 10px !important; background: var(--panel) !important; margin-top: 10px !important; }
+html[data-uab-shell="app"] body main .files:empty { display: none !important; }
+html[data-uab-shell="app"] body main .summary { display: block !important; padding: 0 !important; margin: 12px 0 14px !important; border: 0 !important; background: none !important; }
+html[data-uab-shell="app"] body main .summary > span:last-child { display: flex !important; flex-wrap: wrap !important; gap: 8px !important; margin-top: 10px !important; width: 100% !important; }
+html[data-uab-shell="app"] body main .summary > span:last-child > * { flex: 0 0 auto !important; width: auto !important; }
+html[data-uab-shell="app"] body main #siteBox { border: 0 !important; border-top: 1px solid var(--line) !important; border-radius: 0 !important; background: none !important; padding: 18px 0 !important; margin: 18px 0 0 !important; }
+
+/* ---------- 7. Rows of buttons keep their natural width ---------- */
+@media screen and (min-width: 861px) {
+  html[data-uab-shell="app"] body main section[data-uab-view] :is(.row, .ui-buildgrid):not(#drop > .row) { display: flex !important; flex-wrap: wrap !important; gap: 8px !important; }
+  html[data-uab-shell="app"] body main section[data-uab-view] :is(.row, .ui-buildgrid) > :is(button, label.btn, a.btn) { flex: 0 0 auto !important; width: auto !important; }
+}
+
+/* ---------- 8. Which section is on screen: Settings ---------- */
+html[data-uab-shell="app"][data-uab-view="settings"] #main section:not(#setCard), html[data-uab-shell="app"][data-uab-view="settings"] #universalBuilderRoot, html[data-uab-shell="app"][data-uab-view="settings"] :is(#coach, #uiJump, #tabTitle, #newProj, #viewerWarn) { display: none !important; }
+html[data-uab-shell="app"][data-uab-view="settings"] #main #setCard { display: block !important; margin: 0 !important; }
+html[data-uab-shell="app"][data-uab-view="settings"] #main > .side { display: contents !important; }
+html[data-uab-shell="app"] body #setCard .setH { margin: 26px 0 8px !important; padding: 0 !important; font-size: var(--fs) !important; font-weight: 650 !important; letter-spacing: 0 !important; text-transform: none !important; color: var(--text) !important; }
+html[data-uab-shell="app"] body #setCard .setH:first-child { margin-top: 0 !important; }
+html[data-uab-shell="app"] body #setCard .setBox { display: grid !important; gap: 0 !important; border: 1px solid var(--line) !important; border-radius: 10px !important; background: var(--panel) !important; box-shadow: none !important; overflow: hidden; }
+html[data-uab-shell="app"] body #setCard .setBox > .setRow { display: flex !important; align-items: center; gap: 12px; width: 100% !important; min-height: 56px !important; padding: 9px 14px !important; border: 0 !important; border-radius: 0 !important; background: none !important; text-align: left; }
+html[data-uab-shell="app"] body #setCard .setBox > .setRow + .setRow { border-top: 1px solid var(--line) !important; }
+html[data-uab-shell="app"] body #setCard .setRow:hover { background: var(--panel2) !important; }
+html[data-uab-shell="app"] body #setCard .setRow i { display: grid; place-items: center; flex: none; width: 30px; height: 30px; border-radius: 8px; background: var(--accent-soft) !important; color: var(--accent-text) !important; font-style: normal; font-size: 1rem; }
+html[data-uab-shell="app"] body #setCard .setRow b { font-size: var(--fs) !important; font-weight: 600 !important; }
+html[data-uab-shell="app"] body #setCard .setRow small { font-size: var(--fs-s) !important; color: var(--muted) !important; }
+html[data-uab-shell="app"] body #setCard .uab-plat-bar { display: flex !important; flex-wrap: wrap; align-items: center; gap: 10px !important; margin: 12px 0 0 !important; padding: 0 !important; border: 0 !important; background: none !important; }
+html[data-uab-shell="app"] body #setCard .setAbout { margin-top: 26px; text-align: left !important; font-size: var(--fs-s) !important; color: var(--muted) !important; }
+html[data-uab-shell="app"] body #setCard #storeUse { margin-top: 26px; text-align: left !important; }
+
+/* One look for every "pick one" control */
+html[data-uab-shell="app"] body :is(.uab-plat-pills, .uab-tabs) { display: inline-flex !important; flex-wrap: wrap; gap: 2px !important; width: auto !important; max-width: 100%; padding: 3px !important; border: 0 !important; border-radius: 10px !important; background: var(--panel2) !important; }
+html[data-uab-shell="app"] body :is(.uab-plat-pill, .uab-tab) { min-height: 32px !important; padding: 0 12px !important; border: 0 !important; border-radius: 7px !important; background: transparent !important; box-shadow: none !important; color: var(--text-2) !important; font-size: var(--fs-s) !important; font-weight: 550 !important; }
+html[data-uab-shell="app"] body :is(.uab-plat-pill[aria-pressed="true"], .uab-tab[aria-selected="true"]) { background: var(--panel) !important; color: var(--text) !important; outline: 1px solid var(--line-strong); outline-offset: -1px; }
+
+/* ---------- 9. Files, once a project is loaded ---------- */
+html[data-uab-shell="app"] body main #feNew { margin: 12px 0 0 !important; }
+html[data-uab-shell="app"] body main #sizeBox { margin-top: 12px !important; border: 0 !important; }
+html[data-uab-shell="app"] body main .files .file { min-height: 44px; }
+html[data-uab-shell="app"] body main .files .file .x { min-height: 28px !important; min-width: 28px !important; width: 28px; padding: 0 !important; border: 0 !important; border-radius: 6px !important; background: transparent !important; color: var(--muted) !important; }
+html[data-uab-shell="app"] body main .files .file .x:hover { background: var(--err-soft) !important; color: var(--err) !important; }
+@media screen and (min-width: 861px) {
+  html[data-uab-shell="app"] body section:has(> #fileList .file) #drop { display: flex !important; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; padding: 12px 14px !important; text-align: left; font-size: var(--fs) !important; }
+  html[data-uab-shell="app"] body section:has(> #fileList .file) #drop::before { display: none !important; }
+  html[data-uab-shell="app"] body section:has(> #fileList .file) #drop > .row { margin: 0 !important; }
+  html[data-uab-shell="app"] body section:has(> #fileList .file) #drop > .row > .btn:first-child { background: var(--panel) !important; border-color: var(--line-strong) !important; color: var(--text) !important; }
+  html[data-uab-shell="app"] body main :is(#entryEdit, #siteBox > #sitePaste, #siteBox > #siteBtn) { width: auto !important; justify-self: start; min-height: 36px !important; margin-block: 8px 0 !important; }
+  html[data-uab-shell="app"] body main #siteBox { display: grid !important; grid-template-columns: auto auto 1fr !important; column-gap: 8px !important; }
+  html[data-uab-shell="app"] body main #siteBox > :not(#sitePaste, #siteBtn, #siteOpen) { grid-column: 1 / -1 !important; }
+}
+
+/* ---------- 10. Details ---------- */
+html[data-uab-shell="app"] body main #bkWhen { margin: 8px 0 18px !important; font-size: var(--fs-s) !important; color: var(--muted) !important; }
+html[data-uab-shell="app"] body main summary .chip, html[data-uab-shell="app"] body main summary > span:last-child:not(:only-child) { min-height: 0 !important; height: auto !important; }
+html[data-uab-shell="app"] body main details.grp > summary > :is(.chip, .st, .sumState, span):last-child { padding: 3px 10px !important; border-radius: 999px !important; font-size: var(--fs-s) !important; }
+html[data-uab-shell="app"] body main #barBox { padding: 16px 0 14px !important; }
+html[data-uab-shell="app"] body main #barThemes > button { display: inline-flex !important; flex-direction: row !important; align-items: center; gap: 7px !important; }
+html[data-uab-shell="app"] body main #barThemes > button::before { width: 14px !important; height: 14px !important; margin: 0 !important; }
+@media screen and (min-width: 1180px) { html[data-uab-shell="app"]:not([data-uab-view="all"]) body main #homePv { display: none !important; } }
+
+/* ---------- 11. Signing ---------- */
+html[data-uab-shell="app"] body main .keybox { margin: 0 0 14px !important; padding: 14px 16px !important; border: 1px solid var(--line) !important; border-radius: 10px !important; background: var(--panel) !important; font-size: var(--fs) !important; }
+html[data-uab-shell="app"] body main #keyTools { margin-top: 20px !important; }
+html[data-uab-shell="app"] body main #keyHint { padding: 14px 0 0 !important; border: 0 !important; border-top: 1px solid var(--line) !important; border-radius: 0 !important; background: none !important; }
+html[data-uab-shell="app"] body main #keyNew { background: transparent !important; border: 1px solid color-mix(in srgb, var(--err) 55%, transparent) !important; color: var(--err) !important; }
+html[data-uab-shell="app"] body main #keyNew:hover { background: var(--err-soft) !important; }
+
+/* ---------- 12. Build ---------- */
+html[data-uab-shell="app"] body .bl-grid { grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 10px; }
+html[data-uab-shell="app"] body .bl-card { gap: 14px; padding: 14px; border: 1px solid var(--line) !important; border-radius: 10px; background: var(--panel); }
+html[data-uab-shell="app"] body .bl-icon { width: 34px; height: 34px; border-radius: 8px; background: var(--panel2); color: var(--text-2); }
+html[data-uab-shell="app"] body .bl-head h4 { font-size: var(--fs); }
+html[data-uab-shell="app"] body .bl-head p { font-size: var(--fs-s); }
+html[data-uab-shell="app"] body .bl-card .bl-main { background: var(--accent-soft) !important; color: var(--accent-text) !important; }
+html[data-uab-shell="app"] body .bl-card .bl-main:hover:not(:disabled) { background: var(--accent) !important; color: var(--accent-ink) !important; }
+html[data-uab-shell="app"] body .bl-card .bl-alt { background: transparent !important; border-color: var(--line) !important; color: var(--text-2) !important; }
+html[data-uab-shell="app"] body .bl :is(h3), html[data-uab-shell="app"] body h3.bl-classic { font-size: var(--fs-l) !important; }
+html[data-uab-shell="app"] body main #buildBtn { min-height: 36px !important; padding: 0 14px !important; border: 1px solid var(--line-strong) !important; border-radius: 8px !important; background: var(--panel) !important; color: var(--text) !important; font-size: var(--fs-s) !important; font-weight: 550 !important; box-shadow: none !important; }
+html[data-uab-shell="app"] body main #buildBtn:hover:not(:disabled) { background: var(--panel3) !important; }
+html[data-uab-shell="app"] body main .ui-buildgrid > * { grid-column: auto !important; }
+html[data-uab-shell="app"] body main .ui-buildgrid > #ready { order: -3 !important; flex: 1 0 100%; margin: 0 !important; text-align: left !important; font-size: var(--fs-s) !important; color: var(--muted) !important; }
+html[data-uab-shell="app"] body main .ui-buildgrid > #moreBuild { flex: 1 0 100%; margin: 4px 0 0 !important; padding: 0 !important; border: 0 !important; background: none !important; }
+html[data-uab-shell="app"] body main #moreBuild > summary { min-height: 40px !important; padding: 0 2px !important; background: none !important; font-size: var(--fs) !important; }
+html[data-uab-shell="app"] body main #buildSum { padding: 12px 0; }
+html[data-uab-shell="app"] body main section > .row:has(#testBtn) { margin: 0 !important; padding: 16px 0 !important; border-top: 1px solid var(--line); align-items: center; }
+html[data-uab-shell="app"] body main .logbar { margin-top: 18px !important; }
+html[data-uab-shell="app"] body :is(#log, #testOut), html[data-uab-shell="app"] body .uab-term, html[data-uab-shell="app"] body .uab-console { border: 1px solid var(--line) !important; border-radius: 10px !important; background: var(--panel) !important; color: var(--text-2) !important; font: 0.78rem/1.6 var(--mono) !important; box-shadow: none !important; }
+html[data-uab-shell="app"] body #log { margin: 8px 0 20px !important; padding: 12px 14px !important; }
+html[data-uab-shell="app"] body #log :is(.ok, .i) { color: var(--text-2) !important; }
+html[data-uab-shell="app"] body #log .ok { color: var(--ok) !important; }
+html[data-uab-shell="app"] body #log .w { color: var(--warn) !important; }
+html[data-uab-shell="app"] body #log .e { color: var(--err) !important; }
+
+/* ---------- 13. Studio ---------- */
+html[data-uab-shell="app"] body .uab-card > .uab-header { display: none !important; }
+html[data-uab-shell="app"] body .uab-tabs { margin: 0 0 18px !important; }
+html[data-uab-shell="app"] body .uab-platform { border: 1px solid var(--line) !important; border-radius: 10px !important; background: var(--panel) !important; box-shadow: none !important; padding: 14px !important; }
+html[data-uab-shell="app"] body .uab-platform:has(input:checked) { border-color: var(--accent) !important; }
+html[data-uab-shell="app"] body .uab-plat-icon { border: 0 !important; background: var(--panel2) !important; color: var(--text-2) !important; }
+html[data-uab-shell="app"] body .uab-mode { padding: 0 !important; background: none !important; border: 0 !important; font-size: var(--fs-s) !important; font-weight: 500 !important; color: var(--accent-text) !important; }
+html[data-uab-shell="app"] body .uab-mode.warn { color: var(--warn) !important; }
+html[data-uab-shell="app"] body .uab-platform small { font-size: var(--fs-s) !important; color: var(--muted) !important; }
+html[data-uab-shell="app"] body .uab-card .uab-btn:not(.primary) { background: var(--panel) !important; border: 1px solid var(--line-strong) !important; color: var(--text) !important; }
+html[data-uab-shell="app"] body .uab-card .uab-btn.primary { background: var(--accent) !important; border: 1px solid var(--accent) !important; color: var(--accent-ink) !important; }
+html[data-uab-shell="app"] body .uab-term { overflow: hidden; }
+html[data-uab-shell="app"] body .uab-term-bar { background: none !important; border-bottom: 1px solid var(--line) !important; }
+html[data-uab-shell="app"] body .uab-term .uab-console { border: 0 !important; border-radius: 0 !important; }
+html[data-uab-shell="app"] body .uab-term-title { font: 600 var(--fs-s) var(--font-ui) !important; color: var(--text) !important; }
+
+/* ---------- 14. Windows on top of the page ---------- */
+html[data-uab-shell="app"] body dialog { border: 1px solid var(--line-strong) !important; border-radius: 14px !important; background: var(--panel) !important; color: var(--text) !important; box-shadow: 0 24px 60px -12px rgba(0, 0, 0, 0.45) !important; }
+html[data-uab-shell="app"] body dialog::backdrop { background: rgba(10, 12, 15, 0.55) !important; backdrop-filter: none !important; }
+html[data-uab-shell="app"] body dialog :is(button, a.btn, label.btn) { border-radius: 8px !important; box-shadow: none !important; font-size: var(--fs) !important; }
+html[data-uab-shell="app"] body :is(#xsDlg, #asDlg, #spDlg, #pubDlg) > *, html[data-uab-shell="app"] body #xsDlg header { background-color: transparent !important; }
+html[data-uab-shell="app"] body #xsDlg { width: min(640px, 94vw) !important; }
+html[data-uab-shell="app"] body #xsDlg > :first-child { position: sticky; top: 0; z-index: 2; background-color: var(--panel) !important; }
+html[data-uab-shell="app"] body #xsDlg details { margin: 0 !important; padding: 0 !important; border: 0 !important; border-top: 1px solid var(--line) !important; border-radius: 0 !important; background: none !important; }
+html[data-uab-shell="app"] body #xsDlg details > summary { min-height: 48px !important; padding: 0 2px !important; }
+html[data-uab-shell="app"] body #xsDlg details[open] { padding-bottom: 18px !important; }
+html[data-uab-shell="app"] body #asDlg { width: min(760px, 94vw) !important; }
+html[data-uab-shell="app"] body #guideDlg [role="tab"] { border-radius: 8px !important; min-height: 40px; font-size: var(--fs) !important; }
+html[data-uab-shell="app"] body #guideDlg [role="tab"][aria-selected="true"] { background: var(--panel3) !important; color: var(--text) !important; }
+html[data-uab-shell="app"] body #doneDlg::before { background: none !important; }
+html[data-uab-shell="app"] body .uab-cmd-overlay { background: rgba(10, 12, 15, 0.5) !important; }
+html[data-uab-shell="app"] body .uab-cmd-box { border: 1px solid var(--line-strong) !important; border-radius: 12px !important; background: var(--panel) !important; overflow: hidden; box-shadow: 0 24px 60px -12px rgba(0, 0, 0, 0.45) !important; }
+html[data-uab-shell="app"] body .uab-cmd-input { border: 0 !important; border-bottom: 1px solid var(--line) !important; border-radius: 0 !important; background: none !important; outline: 0 !important; }
+html[data-uab-shell="app"] body .uab-cmd-item { border-radius: 7px !important; background: transparent !important; }
+html[data-uab-shell="app"] body .uab-cmd-item.is-selected { background: var(--panel3) !important; color: var(--text) !important; }
+html[data-uab-shell="app"] body .uab-cmd-foot { background: none !important; }
+
+/* ---------- 15. Phone ---------- */
+@media screen and (max-width: 860px) {
+  html[data-uab-shell="app"] .uab-canvas { padding: 20px 16px calc(76px + env(safe-area-inset-bottom)) !important; }
+  html[data-uab-shell="app"] #dock, html[data-uab-shell="app"] #newProj { display: none !important; }
+  html[data-uab-shell="app"] body main :is(button, label.btn, a.btn):not(.x), html[data-uab-shell="app"] body .uab-card .uab-btn, html[data-uab-shell="app"] .uab-next button, html[data-uab-shell] body .bl button { min-height: 44px !important; }
+  html[data-uab-shell="app"] body main .files .file .x { min-height: 40px !important; min-width: 40px !important; }
+  html[data-uab-shell="app"] body main :is(input:not([type="checkbox"], [type="radio"], [type="color"], [type="range"]), select, textarea) { min-height: 46px !important; font-size: 16px !important; }
+  html[data-uab-shell="app"] body main .ui-buildgrid { display: grid !important; grid-template-columns: 1fr 1fr !important; }
+  html[data-uab-shell="app"] body main .ui-buildgrid > :is(#ready, #moreBuild, .hint, #pubBtn) { grid-column: 1 / -1 !important; }
+  html[data-uab-shell="app"] #guideBtn { min-width: 44px; min-height: 44px !important; }
+  .uab-next { flex-wrap: wrap; margin-top: 28px; padding-top: 16px; border-top: 1px solid var(--line); }
+  .uab-next-note { flex: 1 0 100%; }
+  .uab-next-note:empty { display: none; }
+  .uab-next-go { flex: 1; }
+  html[data-uab-shell="app"] .uab-bottom-nav { background: var(--chrome) !important; border-top: 1px solid var(--line) !important; box-shadow: none !important; }
+  html[data-uab-shell="app"] .uab-bottom-btn { color: var(--muted) !important; background: none !important; }
+  html[data-uab-shell="app"] .uab-bottom-btn.is-active { color: var(--text) !important; }
+  html[data-uab-shell="app"] .uab-bottom-btn .uab-bottom-ico { background: none !important; }
+  html[data-uab-shell="app"] .uab-bottom-btn.is-active .uab-bottom-ico { background: var(--panel3) !important; color: var(--text) !important; }
+}
+
+@media (prefers-reduced-motion: reduce) { html[data-uab-shell="app"] * { transition: none !important; } }
+
+/* ---------- 16. Fine alignment ---------- */
+html[data-uab-shell="app"][data-uab-view="settings"] .uab-canvas > #main { max-width: 760px !important; margin-inline: auto !important; }
+html[data-uab-shell="app"] body main #setCard .setBox { grid-template-columns: 1fr !important; }
+html[data-uab-shell="app"] body main #setCard .setBox > .setRow { grid-column: 1 / -1 !important; min-width: 0; }
+html[data-uab-shell="app"] body main #setCard .setBox > .setRow:not(:first-child) { border-top: 1px solid var(--line) !important; }
+html[data-uab-shell="app"] body main #setCard .uab-plat-pill:not(#buildBtn) { min-height: 32px !important; padding: 0 12px !important; border: 0 !important; background: transparent !important; color: var(--text-2) !important; }
+html[data-uab-shell="app"] body main #setCard .uab-plat-pill[aria-pressed="true"]:not(#buildBtn) { background: var(--panel) !important; color: var(--text) !important; }
+html[data-uab-shell="app"] body main #setCard #storeUse { padding: 0 !important; border: 0 !important; background: none !important; }
+html[data-uab-shell="app"] body main #setCard details { border: 0 !important; border-top: 1px solid var(--line) !important; border-radius: 0 !important; background: none !important; margin-top: 18px !important; }
+html[data-uab-shell="app"] body main summary > .grpN { display: inline-flex !important; align-items: center; align-self: center !important; gap: 6px; height: auto !important; min-height: 0 !important; margin-left: auto; padding: 0 !important; border: 0 !important; background: none !important; font-size: var(--fs-s) !important; font-weight: 500 !important; color: var(--muted) !important; }
+html[data-uab-shell="app"] body main summary > .grpN > span { padding: 0 !important; border: 0 !important; background: none !important; min-height: 0 !important; }
+html[data-uab-shell="app"] body #xsDlg { max-width: 640px !important; }
+html[data-uab-shell="app"] body #asDlg { max-width: 760px !important; }
+html[data-uab-shell="app"] body #fedit { width: min(860px, 94vw) !important; max-width: 860px !important; }
+html[data-uab-shell="app"] body #fedit .row { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+html[data-uab-shell="app"] body #fedit textarea { font: 0.85rem/1.6 var(--mono) !important; }
+html[data-uab-shell="app"] body :is(#feSave, #asSnap) { background: var(--accent) !important; border-color: var(--accent) !important; color: var(--accent-ink) !important; }
+html[data-uab-shell="app"] body .dlgHead { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 10px; font-size: var(--fs-l); }
+@media screen and (max-width: 860px) { html[data-uab-shell="app"] header #guideBtn { display: inline-flex !important; align-items: center; justify-content: center; } }
+@media screen and (max-width: 860px) {
+  html[data-uab-shell="app"] .uab-canvas > #main { padding: 0 !important; }
+  html[data-uab-shell="app"] .uab-canvas > #main section[data-uab-view]:not(#buildBtn) { padding: 0 !important; }
+  html[data-uab-shell="app"] .uab-canvas > #universalBuilderRoot, html[data-uab-shell="app"] #universalBuilderRoot .uab-card { padding: 0 !important; }
+}
+html[data-uab-shell="app"] body dialog :is(.primary, #doneGet, a.btn.primary, button.primary), html[data-uab-shell="app"] body dialog :is(.go, .cta) { color: var(--accent-ink) !important; }
+html[data-uab-shell="app"] body main #setCard #devDrawer { padding: 0 !important; border: 0 !important; border-top: 1px solid var(--line) !important; border-radius: 0 !important; background: none !important; }
+html[data-uab-shell="app"] body .bl-studio { display: none; }
+@media screen and (max-width: 860px) {
+  html[data-uab-shell="app"] body main #barThemes { display: flex !important; flex-wrap: wrap !important; }
+  html[data-uab-shell="app"] body main #barThemes > button { flex: 1 0 auto !important; width: auto !important; justify-content: center; white-space: nowrap; }
+  html[data-uab-shell="app"] body main #barThemes > button::before { flex: none; }
+  html[data-uab-shell="app"] body #xsDlg { width: 100vw !important; max-width: 100vw !important; margin: 0 !important; border: 0 !important; border-radius: 0 !important; }
+  html[data-uab-shell="app"] body .bl-studio { display: block; width: 100%; margin-top: 10px; }
+}
+
+/* ---------- 17. Contrast and touch, from the audit ---------- */
+html[data-uab-shell="app"] body #doneDlg #doneDl, html[data-uab-shell="app"] body main #drop > .row > .btn:first-child { color: var(--accent-ink) !important; }
+html[data-uab-shell="app"] body section:has(> #fileList .file) #drop > .row > .btn:first-child { background: var(--panel) !important; border-color: var(--line-strong) !important; color: var(--text) !important; }
+html[data-uab-shell="app"] body main :is(#fpBtn, #exeBtn, #xsOpen) { background: var(--panel) !important; border: 1px solid var(--line-strong) !important; color: var(--text) !important; }
+html[data-uab-shell="app"] body #universalBuilderRoot .uab-term :is(.uab-term-btn, .uab-sub) { color: var(--text-2) !important; }
+html[data-uab-shell="app"] body #universalBuilderRoot .uab-term .uab-term-btn { background: transparent !important; border: 1px solid var(--line-strong) !important; font-family: var(--font-ui) !important; }
+html[data-uab-shell="app"] body #doneDlg .tick { background: var(--accent) !important; color: var(--accent-ink) !important; }
+html[data-uab-shell="app"] body main details.grp small { color: var(--text-2) !important; }
+@media screen and (max-width: 860px) { html[data-uab-shell="app"] body main #setCard .uab-plat-pill:not(#buildBtn) { min-height: 42px !important; } }
+
+/* ---------- 18. Inside the folding sections ---------- */
+html[data-uab-shell="app"] body main button:is([data-bg], [data-ic]):not(#buildBtn) { width: 32px !important; min-width: 32px !important; height: 32px !important; min-height: 32px !important; padding: 0 !important; border: 1px solid var(--line-strong) !important; border-radius: 50% !important; background: var(--c) !important; }
+html[data-uab-shell="app"] body main button:is([data-bg], [data-ic])[aria-pressed="true"] { outline: 2px solid var(--accent) !important; outline-offset: 2px; }
+html[data-uab-shell="app"] body main .ui-tools button:empty { display: none !important; }
+html[data-uab-shell="app"] body main #iconDrop:not(#buildBtn) { display: grid !important; place-items: center; width: 96px !important; height: 96px !important; min-height: 0 !important; padding: 5px !important; overflow: hidden; }
+html[data-uab-shell="app"] body main #iconShapes canvas { padding: 0 !important; border: 0 !important; background: none !important; object-fit: contain; }
+html[data-uab-shell="app"] body main .oinfo:not(#buildBtn) { padding: 0 !important; border: 0 !important; background: none !important; }
+html[data-uab-shell="app"] body main .oinfo svg { flex: none; }
+html[data-uab-shell="app"] body main .bgrp, html[data-uab-shell="app"] body main .bgrp > .targets { grid-template-columns: minmax(0, 1fr) !important; }
+html[data-uab-shell="app"] body main .bgrp { padding: 6px 0 0 !important; border: 0 !important; }
+html[data-uab-shell="app"] body main .bgrp > button { justify-self: start; width: auto !important; min-height: 36px !important; }
+html[data-uab-shell="app"] body main details details { margin: 8px 0 !important; padding: 0 14px !important; border: 1px solid var(--line) !important; border-radius: 10px !important; background: var(--panel) !important; }
+html[data-uab-shell="app"] body main details details details { border-width: 1px 0 0 !important; border-radius: 0 !important; padding: 0 !important; background: none !important; }
+html[data-uab-shell="app"] body main details details > summary { min-height: 44px !important; margin: 0 !important; padding: 0 !important; font-size: var(--fs) !important; font-weight: 600 !important; }
+html[data-uab-shell="app"] body main details details[open] { padding-bottom: 14px !important; }
+html[data-uab-shell="app"] body main .tg { padding: 14px 0 !important; border: 0 !important; border-top: 1px solid var(--line) !important; border-radius: 0 !important; background: none !important; align-items: start !important; }
+html[data-uab-shell="app"] body main .tg > strong { padding-top: 8px; }
+@media screen and (min-width: 861px) { html[data-uab-shell="app"] body main .tg > strong { grid-column: 1 !important; } html[data-uab-shell="app"] body main .tg > :not(strong) { grid-column: 2 !important; justify-self: start; max-width: 100%; } }
+html[data-uab-shell="app"] body main .ui-tools > button { min-height: 36px !important; margin: 0 !important; }
+html[data-uab-shell="app"] body #drop::before { background-image: none !important; position: relative; }
+html[data-uab-shell="app"] body #drop::before { background: linear-gradient(var(--accent-text), var(--accent-text)) center / 2px 16px no-repeat, linear-gradient(var(--accent-text), var(--accent-text)) center / 16px 2px no-repeat, var(--accent-soft) !important; }
+
+/* The running preview: phone first, its controls under it */
+.uab-inspector #pv:not([hidden]) { display: flex; flex-direction: column; gap: 10px; margin: 0 !important; padding: 0 !important; border: 0 !important; background: none !important; }
+.uab-inspector #pvWrap { order: -1; padding: 0 !important; background: none !important; }
+.uab-inspector #pv > .row { display: flex !important; flex-wrap: wrap; gap: 6px !important; margin: 0 !important; }
+.uab-inspector #pv > .row > select { flex: 1 0 100%; width: 100% !important; min-height: 36px !important; font-size: var(--fs-s) !important; }
+.uab-inspector #pv > .row > button { min-height: 32px !important; padding: 0 11px !important; border-radius: 8px !important; border: 1px solid var(--line-strong) !important; background: var(--panel) !important; color: var(--text) !important; font: 550 var(--fs-s) var(--font-ui) !important; }
+.uab-inspector #pv > .row > label { flex: 1 0 100%; min-height: 28px !important; margin: 0 !important; padding: 0 !important; font-size: var(--fs-s) !important; }
+.uab-inspector #pv .hint { margin: 0 !important; font-size: 0.75rem !important; }
+@media screen and (max-width: 860px) { html[data-uab-shell="app"] body main button:is([data-bg], [data-ic]):not(#buildBtn) { width: 42px !important; height: 42px !important; min-width: 42px !important; min-height: 42px !important; } }
+html[data-uab-shell="app"] body main button:has(> small):not(#buildBtn) { min-height: 54px !important; }

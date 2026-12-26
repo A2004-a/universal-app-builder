@@ -152,7 +152,7 @@ var p=document.createElement('p');p.id='bkWhen';p.style.cssText='margin:6px 0;fo
 b.parentNode.parentNode.insertBefore(p,b.parentNode.nextSibling);
 var K='h2a-last-backup';
 function show(){var t=0;try{t=+localStorage.getItem(K)||0}catch(e){}
- if(!t){p.textContent='No project backup has been made in this browser yet.';return}
+ p.hidden=!t;if(!t)return; // the line above it already says there is no backup
  var d=Math.floor((Date.now()-t)/864e5);p.textContent='Last project backup: '+new Date(t).toLocaleDateString()+(d>=30?'. That is over '+d+' days ago, so consider a new one.':'.')}
 b.addEventListener('click',function(){try{if(!Object.keys(JSON.parse(localStorage.getItem('h2a-projects')||'{}')).length)return;localStorage.setItem(K,Date.now())}catch(e){}show()});show();
 })();

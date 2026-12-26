@@ -14,6 +14,13 @@ export function bindBuildProgress(events, { onStart, onProgress, onLog, onComple
   return () => unsubs.forEach((fn) => fn());
 }
 
+/** True when the event is for this letter or digit. Option+1 types "¡" on a Mac, so the physical key counts too. */
+export function matchesKey(e, key) {
+  const k = String(key).toLowerCase();
+  if (String(e.key || '').toLowerCase() === k) return true;
+  return Boolean(e.altKey) && (e.code === `Key${k.toUpperCase()}` || e.code === `Digit${k}`);
+}
+
 export function bindKeyboardShortcuts(shortcuts, target = globalThis.document) {
   if (!target?.addEventListener) return () => {};
   const handler = (e) => {
@@ -23,7 +30,7 @@ export function bindKeyboardShortcuts(shortcuts, target = globalThis.document) {
       const altOk = !!sc.alt === e.altKey;
       const ctrlOk = !!sc.ctrl === (e.ctrlKey || e.metaKey);
       const shiftOk = !!sc.shift === e.shiftKey;
-      if (altOk && ctrlOk && shiftOk && e.key.toLowerCase() === sc.key.toLowerCase()) {
+      if (altOk && ctrlOk && shiftOk && matchesKey(e, sc.key)) {
         e.preventDefault();
         sc.run(e);
         return;

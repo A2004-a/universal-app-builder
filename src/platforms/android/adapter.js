@@ -1,4 +1,5 @@
 import { validateCommonProject } from '../adapter-contract.js';
+import { hasBuiltin, runBuiltin } from '../../services/build-service/builtin-build.js';
 import { toBytes } from '../../utils/bytes.js';
 import { slugify } from '../../utils/path-safety.js';
 
@@ -30,9 +31,9 @@ export function generateCapacitorAndroidConfig(project, config = {}) {
 
 export const androidAdapter = {
   id: 'android',
-  name: 'Android (APK / AAB)',
+  name: 'Android',
   category: 'mobile',
-  formats: ['Signed APK', 'AAB (Play Store)', 'Play Project .zip', 'Capacitor/Gradle Config'],
+  formats: ['Signed APK', 'AAB', 'Play project (.zip)'],
   requiresExternalTools: false,
   externalRequirements: ['Android SDK & Gradle (only for native Capacitor/Gradle builds; built-in APK/AAB engine needs zero tools)'],
 
@@ -58,7 +59,7 @@ export const androidAdapter = {
     return base;
   },
 
-  async build({ project, config, mode, log, setProgress }) {
+  async build({ project, config, mode, log, setProgress, signal }) {
     if (mode === 'config') {
       setProgress(60, 'Generating Capacitor Android configuration...');
       const cap = generateCapacitorAndroidConfig(project, config);
@@ -68,18 +69,10 @@ export const androidAdapter = {
         artifacts: [{ name: `${slugify(project.name)}-capacitor.android.json`, mime: 'application/json', data }],
       };
     }
-    if (typeof globalThis.document !== 'undefined') {
-      const btnId = mode === 'aab' ? 'aabBtn' : mode === 'play' ? 'playBtn' : 'buildBtn';
-      const btn = globalThis.document.getElementById(btnId);
-      if (btn && !btn.disabled) {
-        log(`Delegating ${btnId} to built-in pure-JS ApkCore engine (DEX_B64 + v2/JAR v1 signer).`);
-        btn.click();
-        return {
-          status: 'delegated',
-          message: `Triggered built-in Android builder (${btnId}). Check the Build Log & APK dialog for real verified output.`,
-          artifacts: [],
-        };
-      }
+    const packager = mode === 'aab' ? 'aabBtn' : mode === 'play' ? 'playBtn' : 'buildBtn';
+    if (hasBuiltin(packager)) {
+      setProgress(45, 'Packaging...');
+      return { artifacts: await runBuiltin(packager, { log, signal }) };
     }
     return {
       status: 'unavailable',

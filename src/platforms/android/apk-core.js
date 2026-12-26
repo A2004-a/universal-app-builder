@@ -275,9 +275,13 @@ const ApkCore = (() => {
       }
       let extra = new Uint8Array(0);
       if (method === 0) { // align stored data to 4 bytes (required for resources.arsc on Android 11+)
+        // Bare zero padding is not a legal extra field: macOS (ditto, Finder) refuses the whole archive. This is
+        // the alignment field Android's own signer writes: ID 0xD935, length, alignment, then the padding.
         const dataStart = offset + 30 + nameB.length;
-        const pad = (4 - (dataStart % 4)) % 4;
-        extra = new Uint8Array(pad);
+        if (dataStart % 4) {
+          const pad = (4 - ((dataStart + 6) % 4)) % 4;
+          extra = new Uint8Array(6 + pad); extra.set([0x35, 0xd9, 2 + pad, 0, 4, 0]);
+        }
       }
       const h = new Buf();
       h.u32(0x04034b50).u16(20).u16(0x0800).u16(method).u16(0).u16(0x21).u32(crc).u32(comp.length).u32(e.data.length)

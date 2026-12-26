@@ -12,7 +12,7 @@ import { buildAiDiagnosticBundle } from '../../services/ai-assistant/diagnostic-
 import { createZip } from '../../utils/zip-utils.js';
 import { formatDuration } from '../../utils/bytes.js';
 import { bindBuildProgress } from '../../hooks/lifecycle.js';
-import { UI_PLATFORMS, applyUiPlatform, getSavedUiPlatform, getShortcutLabel } from '../../core/platform-ui.js';
+import { UI_PLATFORMS, applyUiPlatform, getSavedUiPlatform } from '../../core/platform-ui.js';
 
 function el(tag, attrs = {}, ...children) {
   const node = document.createElement(tag);
@@ -35,7 +35,8 @@ export function mountUniversalPanel(app, mountNode) {
   let lastAnalysis = null;
   let lastResults = [];
   const selectedPlatforms = new Set(['web', 'android']);
-  const logLines = ['Universal Cross-Platform Build Engine ready. All project tools remain active across the workspace.'];
+  let started = false;
+  const logLines = ['Nothing built yet. Pick platforms above, then press Build selected.'];
 
   const consoleEl = el('div', { class: 'uab-console', role: 'log', 'aria-live': 'polite' }, logLines.join('\n'));
   const progressBar = el('div', { role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': '0' });
@@ -44,6 +45,7 @@ export function mountUniversalPanel(app, mountNode) {
 
   function appendLog(line, level = 'info') {
     app.logger?.[level]?.(line);
+    if (!started) { logLines.length = 0; started = true; } // the hint makes way for the first real line
     logLines.push(`[${new Date().toLocaleTimeString()}] ${line}`);
     if (logLines.length > 200) logLines.shift();
     consoleEl.textContent = logLines.join('\n');
@@ -131,14 +133,14 @@ export function mountUniversalPanel(app, mountNode) {
         if (cb.checked) selectedPlatforms.add(a.id);
         else selectedPlatforms.delete(a.id);
       });
-      const modeText = a.id === 'ios' ? 'Xcode Kit (macOS req. for IPA)' : a.id === 'web' ? 'Built-in Verified ZIP' : 'Built-in + Native Config';
+      const modeText = a.id === 'ios' ? 'Needs a Mac with Xcode to finish' : a.id === 'web' ? 'Ready to upload' : 'Ready to run';
       grid.appendChild(
         el(
           'div',
           { class: 'uab-platform' },
           el('div', { class: 'uab-plat-head' }, makePlatBadge(a.id), el('label', { for: `uab-plat-${a.id}` }, a.name), cb),
           el('span', { class: `uab-mode ${a.id === 'ios' ? 'warn' : ''}` }, modeText),
-          el('small', {}, `Formats: ${a.formats.join(', ')}`)
+          el('small', {}, a.formats.join(', '))
         )
       );
     }
@@ -146,12 +148,12 @@ export function mountUniversalPanel(app, mountNode) {
     const actions = el(
       'div',
       { class: 'uab-actions' },
-      el('button', { type: 'button', class: 'uab-btn primary', onclick: () => runSelectedBuilds('default') }, 'Run Selected Builds'),
-      el('button', { type: 'button', class: 'uab-btn', onclick: () => runWebPwaQuickExport() }, 'Export Web / PWA'),
-      el('button', { type: 'button', class: 'uab-btn', onclick: () => runSelectedBuilds('config') }, 'Native Configs'),
-      el('button', { type: 'button', class: 'uab-btn', onclick: () => downloadReport() }, 'Build Report'),
-      el('button', { type: 'button', class: 'uab-btn', onclick: () => downloadSbom() }, 'SBOM'),
-      el('button', { type: 'button', class: 'uab-btn', onclick: () => exportAiDiagnostic() }, 'AI Diagnostic'),
+      el('button', { type: 'button', class: 'uab-btn primary', onclick: () => runSelectedBuilds('default') }, 'Build selected'),
+      el('button', { type: 'button', class: 'uab-btn', onclick: () => runWebPwaQuickExport() }, 'Web app only'),
+      el('button', { type: 'button', class: 'uab-btn', onclick: () => runSelectedBuilds('config') }, 'Config files'),
+      el('button', { type: 'button', class: 'uab-btn', onclick: () => downloadReport() }, 'Build report'),
+      el('button', { type: 'button', class: 'uab-btn', onclick: () => downloadSbom() }, 'Parts list (SBOM)'),
+      el('button', { type: 'button', class: 'uab-btn', onclick: () => exportAiDiagnostic() }, 'Diagnostic file'),
       el('button', { type: 'button', class: 'uab-btn', onclick: () => app.buildEngine.cancel() }, 'Cancel')
     );
 
@@ -161,8 +163,7 @@ export function mountUniversalPanel(app, mountNode) {
       el(
         'div',
         { class: 'uab-term-bar' },
-        el('div', { class: 'uab-term-dots', 'aria-hidden': 'true' }, el('i'), el('i'), el('i')),
-        el('span', { class: 'uab-term-title' }, 'build-engine · output'),
+        el('span', { class: 'uab-term-title' }, 'Output'),
         statusEl,
         el('div', { class: 'uab-term-actions' },
           el('button', { type: 'button', class: 'uab-term-btn', onclick: () => copyTextSafe(logLines.join('\n'), 'Copied build log') }, 'Copy'),
@@ -295,7 +296,7 @@ export function mountUniversalPanel(app, mountNode) {
     const actions = el(
       'div',
       { class: 'uab-actions' },
-      el('button', { type: 'button', class: 'uab-btn primary', onclick: () => runProjectAnalysis() }, 'Analyze Loaded Project'),
+      el('button', { type: 'button', class: 'uab-btn primary', onclick: () => runProjectAnalysis() }, 'Inspect again'),
       lastAnalysis
         ? el('button', {
             type: 'button',
@@ -315,7 +316,7 @@ export function mountUniversalPanel(app, mountNode) {
 
     if (!lastAnalysis) {
       panelAnalyzer.appendChild(
-        el('p', { class: 'uab-sub' }, 'Click "Analyze Loaded Project" (or press Alt+A) to inspect HTML/CSS/JS assets, missing resources, external dependencies, responsive checks, API compatibility, and security risks. Original files are never modified.')
+        el('p', { class: 'uab-sub' }, 'Looks for missing files, outside links, layout problems and security risks. Your files are not changed.')
       );
       return;
     }
@@ -378,7 +379,7 @@ export function mountUniversalPanel(app, mountNode) {
       )
     );
     if (!hist.length) {
-      panelHistory.appendChild(el('p', { class: 'uab-sub' }, 'No Universal Build Engine runs recorded yet.'));
+      panelHistory.appendChild(el('p', { class: 'uab-sub' }, 'No builds yet. Anything you build shows up here.'));
       return;
     }
     const table = el('table', { class: 'uab-table' });
@@ -420,7 +421,7 @@ export function mountUniversalPanel(app, mountNode) {
 
   async function renderRegistry() {
     panelRegistry.innerHTML = '';
-    panelRegistry.appendChild(el('h3', {}, 'Starter Project Templates'));
+    panelRegistry.appendChild(el('h3', {}, 'Start from a template'));
     const tplGrid = el('div', { class: 'uab-grid' });
     for (const tpl of app.templates?.list() || []) {
       tplGrid.appendChild(
@@ -447,7 +448,7 @@ export function mountUniversalPanel(app, mountNode) {
                   }
                 },
               },
-              'Load Into Workspace'
+              'Use this template'
             ),
             el(
               'button',
@@ -478,7 +479,7 @@ export function mountUniversalPanel(app, mountNode) {
     const regHead = el(
       'div',
       { class: 'uab-reg-head' },
-      el('h3', { style: 'margin:0' }, 'Live Feature Registry'),
+      el('h3', { style: 'margin:0' }, 'What this builder can do'),
       el(
         'div',
         { class: 'uab-reg-stats' },
@@ -570,10 +571,10 @@ export function mountUniversalPanel(app, mountNode) {
   }
 
   const tabs = [
-    { id: 'platforms', label: 'Build Targets' },
-    { id: 'analyzer', label: 'Project Analyzer' },
-    { id: 'history', label: 'Build History' },
-    { id: 'registry', label: 'Capabilities & Templates' },
+    { id: 'platforms', label: 'Platforms' },
+    { id: 'analyzer', label: 'Inspect project' },
+    { id: 'history', label: 'History' },
+    { id: 'registry', label: 'Templates and features' },
   ];
   const tabBar = el('div', { class: 'uab-tabs', role: 'tablist', 'aria-label': 'Universal App Builder sections' });
   for (const t of tabs) {
@@ -604,7 +605,7 @@ export function mountUniversalPanel(app, mountNode) {
     app.uiPlatform = state;
     platBtns.forEach((b) => b.setAttribute('aria-pressed', b.dataset.uiMode === mode ? 'true' : 'false'));
     const label = state.mode === 'auto' ? `Auto → ${state.meta.label}` : state.meta.label;
-    platHintEl.textContent = `${label} · ${state.meta.hint || ''} · Shortcuts: ${getShortcutLabel('u', mode)} (Builder), ${getShortcutLabel('a', mode)} (Analyze)`;
+    platHintEl.textContent = `${label}. Changes how buttons and corners look; your app is not affected.`;
     app.events.emit('ui:platform-changed', state);
   }
 
@@ -627,29 +628,6 @@ export function mountUniversalPanel(app, mountNode) {
   const platBar = el('div', { class: 'uab-plat-bar' }, platPillsWrap, platHintEl);
   setUiPlatformMode(activeUiMode);
 
-  function jumpToLegacyButton(id, label) {
-    app.shell?.setView?.('build', { focusTop: false });
-    const target = document.getElementById(id);
-    if (!target) {
-      appendLog(`Control #${id} not found.`);
-      return;
-    }
-    target.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    target.focus?.({ preventScroll: true });
-    appendLog(`Jumped to ${label} (#${id}).`);
-  }
-
-  const quickStrip = el(
-    'div',
-    { class: 'uab-target-strip', role: 'navigation', 'aria-label': 'Quick jump to platform builders' },
-    el('button', { type: 'button', class: 'uab-target-chip', onclick: () => jumpToLegacyButton('exeBtn', 'Windows .exe') }, 'Windows .exe / MSIX'),
-    el('button', { type: 'button', class: 'uab-target-chip', onclick: () => jumpToLegacyButton('dmgBtn', 'macOS .dmg') }, 'macOS .dmg / .app'),
-    el('button', { type: 'button', class: 'uab-target-chip', onclick: () => jumpToLegacyButton('linuxBtn', 'Linux .tar.gz') }, 'Linux .tar.gz'),
-    el('button', { type: 'button', class: 'uab-target-chip', onclick: () => jumpToLegacyButton('buildBtn', 'Android APK') }, 'Android APK / .aab'),
-    el('button', { type: 'button', class: 'uab-target-chip', onclick: () => jumpToLegacyButton('iosKit', 'iOS Xcode Kit') }, 'iOS Web / Xcode Kit'),
-    el('button', { type: 'button', class: 'uab-target-chip', onclick: () => runWebPwaQuickExport() }, 'Web / PWA (.zip)')
-  );
-
   const card = el(
     'section',
     { class: 'uab-card', 'aria-labelledby': 'uabTitle' },
@@ -665,7 +643,6 @@ export function mountUniversalPanel(app, mountNode) {
       el('span', { class: 'uab-badge' }, `v${app.version} · 6 Platforms`)
     ),
     platBar,
-    quickStrip,
     tabBar,
     panelPlatforms,
     panelAnalyzer,

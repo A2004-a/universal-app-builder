@@ -1,0 +1,46 @@
+/* Build launcher, consistent controls, and the native Mac window. Loaded last. */
+
+.bl { margin: 0 0 28px; }
+.bl-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+.bl-top h3, .bl-classic { margin: 0; font-size: 1.05rem; font-weight: 650; letter-spacing: -0.01em; color: var(--ink, inherit); }
+.bl-classic { padding-top: 22px; margin-bottom: 14px; border-top: 1px solid var(--line); }
+.bl-top-actions { display: flex; gap: 8px; }
+.bl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 12px; }
+.bl-card { display: flex; flex-direction: column; gap: 12px; padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: color-mix(in srgb, var(--accent) 3%, transparent); }
+.bl-card:hover { border-color: color-mix(in srgb, var(--accent) 38%, var(--line)); }
+.bl-head { display: flex; gap: 12px; align-items: center; }
+.bl-icon { display: grid; place-items: center; width: 38px; height: 38px; flex: none; border-radius: 9px; background: var(--accent-soft); color: var(--accent-text); }
+.bl-head h4 { margin: 0; font-size: 0.96rem; font-weight: 650; }
+.bl-head p { margin: 2px 0 0; font-size: 0.8rem; line-height: 1.35; color: var(--muted); }
+.bl-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: auto; }
+
+html[data-uab-shell] .bl button {
+  width: auto; min-height: 34px !important; margin: 0; padding: 0 12px !important; border-radius: 8px !important;
+  font-size: 0.82rem !important; font-weight: 600; box-shadow: none !important; transform: none !important;
+}
+html[data-uab-shell] .bl .bl-main, html[data-uab-shell] .bl .bl-all { background: var(--accent) !important; border: 1px solid transparent !important; color: var(--accent-ink, #fff) !important; }
+html[data-uab-shell] .bl .bl-main:hover:not(:disabled), html[data-uab-shell] .bl .bl-all:hover:not(:disabled) { background: var(--accent-hover) !important; }
+html[data-uab-shell] .bl .bl-alt { background: transparent !important; border: 1px solid var(--line) !important; color: inherit !important; }
+html[data-uab-shell] .bl .bl-alt:hover:not(:disabled) { background: var(--accent-soft) !important; }
+.bl button:disabled { opacity: 0.55; cursor: default; }
+.bl button[hidden] { display: none !important; }
+
+.bl-status { margin: 0; font-size: 0.78rem; line-height: 1.4; overflow-wrap: anywhere; color: var(--muted); }
+.bl-status:empty { display: none; }
+.bl-status.good { color: var(--ok, #34d399); }
+.bl-status.bad { color: var(--err, #f87171); }
+.bl-status.busy::before { content: ''; display: inline-block; width: 10px; height: 10px; margin-right: 7px; vertical-align: -1px; border: 2px solid var(--accent-soft); border-top-color: var(--accent); border-radius: 50%; animation: bl-spin 0.8s linear infinite; }
+@keyframes bl-spin { to { transform: rotate(1turn); } }
+@media (prefers-reduced-motion: reduce) { .bl-status.busy::before { animation-duration: 3s; } }
+
+/* Header actions share one shape on every platform style */
+html[data-uab-shell="app"] .uab-vh-cta { border-radius: 9px !important; min-height: 36px !important; height: 36px; padding: 0 16px !important; box-shadow: none !important; }
+html[data-uab-shell="app"] .uab-proj-card { border-radius: 12px !important; }
+
+/* No painted window buttons: a browser tab has none, and the Mac app shows the real ones */
+html[data-ui-platform="macos"] header::before { content: none !important; display: none !important; }
+
+/* Inside the native Mac app the page header is the title bar */
+html[data-native-host="macos"] body > header { padding-left: 88px !important; user-select: none; -webkit-user-select: none; cursor: default; }
+html[data-native-host="macos"][data-host-fullscreen] body > header { padding-left: 16px !important; }
+html[data-native-host="macos"] #installBtn { display: none !important; }

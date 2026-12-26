@@ -7,6 +7,7 @@ import { mountUniversalPanel } from './components/universal-panel/universal-pane
 import { bindKeyboardShortcuts } from './hooks/lifecycle.js';
 import { applyUiPlatform, getSavedUiPlatform } from './core/platform-ui.js';
 import { mountNativeAppShell } from './core/app-shell.js';
+import { mountBuildLauncher } from './components/build-launcher/build-launcher.js';
 
 function boot() {
   const savedMode = getSavedUiPlatform();
@@ -21,6 +22,11 @@ function boot() {
   app.panel = panel;
   const shell = mountNativeAppShell({ app });
   app.shell = shell;
+  app.launcher = mountBuildLauncher(app);
+  const look = document.querySelector('.uab-plat-bar');
+  const firstBox = document.querySelector('#setCard .setBox');
+  if (look && firstBox) firstBox.after(look); // how the builder looks is a setting, not a build tool
+  if (globalThis.nativeHost) document.querySelector('body > header')?.setAttribute('data-window-drag', '');
 
   bindKeyboardShortcuts([
     { alt: true, key: 'u', run: () => { shell?.setView('studio', { focusTop: true }); panel?.focus(); } },

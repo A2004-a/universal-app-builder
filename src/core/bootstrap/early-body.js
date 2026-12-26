@@ -17,16 +17,16 @@ document.addEventListener('DOMContentLoaded',function(){var n=document.getElemen
   main.insertBefore(np,title.nextSibling);
   var bar=document.createElement('div'); bar.id='tabBar'; bar.setAttribute('aria-label','Sections'); bar.setAttribute('role','tablist'); var barNav=document.createElement('nav'); barNav.setAttribute('aria-label','Sections'); barNav.style.display='contents'; barNav.appendChild(bar);
   var set=document.createElement('section'); set.id='setCard'; set.setAttribute('data-tab','settings'); set.style.background='transparent'; set.style.border='0';
-  var rows=[['Appearance',[['\u25D0','Theme','Switch light and dark','themeBtn'],['A','Text size','Normal','textSizeBtn'],['\u25CC','Reduce motion','Off','motionBtn']]],
+  var rows=[['Appearance',[['\u25D0','Theme','Switch light and dark','themeBtn'],['A','Text size','Normal','textSizeBtn'],['\u25CE','Reduce motion','Off','motionBtn']]],
     ['Projects & signing',[['\u26BF','Export signing key','Back up your key (keep it private)','keyExport'],['\u21E9','Import signing key','Use a key you saved before','keyImport'],['\u21EA','Back up projects','Save all projects to one file','projBackup'],['\u21E7','Restore projects','Load a projects backup file','projRestore'],['\u26C1','Keep my data safe','Checking\u2026','persistBtn']]],
     ['Help & checks',[['?','How to use','Guide to every step','guideBtn'],['\u2605','Features','What this tool can do','featBtn'],['\u2713','Run self-test','Checks that the builder works','testBtn']]]];
   rows.forEach(function(g){ var h=document.createElement('div'); h.className='setH'; h.textContent=g[0]; set.appendChild(h); var bx=document.createElement('div'); bx.className='setBox';
     g[1].forEach(function(r){ var b=document.createElement('button'); b.type='button'; b.className='setRow'; b.innerHTML='<i>'+r[0]+'</i><span><b>'+r[1]+'</b><small>'+r[2]+'</small></span>';
       b.onclick=function(){ var t=document.getElementById(r[3]);
-        if(r[3]==='featBtn'){ var pr=document.getElementById('promo'); if(pr.hidden&&t) t.click(); pr.classList.add('showAll'); var fd=pr.querySelector('.featd'); if(fd) fd.open=true; show('projects',true); setTimeout(function(){ try{pr.scrollIntoView({block:'start'})}catch(e){} },60); return; }
+        if(r[3]==='featBtn'){ var pr=document.getElementById('promo'); if(pr.hidden&&t) t.click(); pr.classList.add('showAll'); var fd=pr.querySelector('.featd'); if(fd) fd.open=true; if(window.h2aGo) window.h2aGo('all'); setTimeout(function(){ try{pr.scrollIntoView({block:'start'})}catch(e){} },60); return; }
         if(t) t.click();
         if(r[3]==='testBtn'){ show('build',true); setTimeout(function(){ var o=document.getElementById('testOut'); try{ (o&&!o.hidden?o:document.getElementById('testBtn')).scrollIntoView({block:'center'}) }catch(e){} },400); } }; bx.appendChild(b); }); set.appendChild(bx); });
-  var ab=document.createElement('div'); ab.className='setAbout'; window.H2A_VERSION='0.0.1'; ab.innerHTML='Universal App Builder \u00B7 v'+window.H2A_VERSION+'<br>We do not store or see your data. Everything runs in your browser.'; set.appendChild(ab); main.appendChild(set);
+  var ab=document.createElement('div'); ab.className='setAbout'; window.H2A_VERSION='0.1.0'; ab.innerHTML='Universal App Builder \u00B7 v'+window.H2A_VERSION+'<br>We do not store or see your data. Everything runs in your browser.'; set.appendChild(ab); main.appendChild(set);
   // v6.60.0: how much this builder has saved in the browser
   (function(){ var u=document.createElement('div'); u.id='storeUse'; u.className='hint'; u.style.textAlign='center'; set.insertBefore(u,ab);
     function f(){ try{ var n=0; for(var i=0;i<localStorage.length;i++){ var k=localStorage.key(i); if(k.indexOf('h2a')===0) n+=k.length+String(localStorage.getItem(k)).length; } u.textContent='Saved in this browser: about '+(n<1024?n+' characters':Math.round(n/1024)+' thousand characters')+'. Clearing browser data erases it, so keep backups.'; }catch(e){ u.textContent='This browser is not letting the builder save anything.'; } }
@@ -42,7 +42,7 @@ document.addEventListener('DOMContentLoaded',function(){var n=document.getElemen
     document.body.setAttribute('data-tab',k); title.textContent=titles[k];
     np.style.display=''; [].forEach.call(bar.children,function(b){ b.setAttribute('aria-selected',b.dataset.k===k); });
     try{localStorage.setItem('h2a-tab',k)}catch(e){}
-    if(top) window.scrollTo({top:0});
+    if(top){ window.scrollTo({top:0}); if(window.h2aGo) window.h2aGo(k); }
   }
   window.h2aShowTab=show;
   var start='projects'; try{ start=localStorage.getItem('h2a-tab')||start }catch(e){}
@@ -50,7 +50,7 @@ document.addEventListener('DOMContentLoaded',function(){var n=document.getElemen
   // starting a build shows the Build tab, where the progress and any error appear
   document.addEventListener('click',function(e){
     var t=e.target.closest&&e.target.closest('#buildBtn,#dockBuild,#allBtn,#exeBtn,#exeZipBtn,#linuxBtn,#macBtn,#dmgBtn,#msixBtn,#aabBtn,#playBtn,#iosPwa,#iosKit,#storeBtn');
-    if(t&&matchMedia('(max-width:860px)').matches) show('build',false);
+    if(t&&matchMedia('(max-width:860px)').matches){ show('build',false); if(window.h2aGo&&t.id==='dockBuild') window.h2aGo('build'); }
   },true);
 })();
 ;
