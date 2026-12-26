@@ -30,7 +30,7 @@ export function createApplication({ config = {}, storage = globalThis.localStora
   }
 
   const app = {
-    version: '0.1.0',
+    version: '0.1.1',
     events,
     logger,
     notifications,

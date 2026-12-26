@@ -115,7 +115,7 @@ node scripts/uab.js build ./my-site --targets macos --test                      
 node scripts/uab.js                                                              # all options
 ```
 
-Files go to `dist/` with `SHA256SUMS.txt`. Hidden files (`.env`, `.git`), key files and `node_modules` are never packed. The Android signing key is kept in `~/.universal-app-builder/keys/`; back it up, because updates need the same key.
+Files go to `dist/` with `SHA256SUMS.txt`. If `dist/` already holds other files, they go to `apps/`. Hidden files (`.env`, `.git`), key files, `node_modules` and finished installers are never packed. For a React, Vue, Vite or Angular project run its own build first; the finished pages are then found by themselves. Missing files and wrong capital letters are listed as warnings. The Android signing key is kept in `~/.universal-app-builder/keys/`; back it up, because updates need the same key.
 
 `node scripts/build-all.js --config-only` still writes the native toolchain configs.
 

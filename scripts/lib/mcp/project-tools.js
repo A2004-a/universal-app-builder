@@ -9,7 +9,8 @@ import { analyzeProject } from '../../../src/services/validation-service/project
 import { formatBytes } from '../../../src/utils/bytes.js';
 import { listZipEntries } from '../../../src/utils/zip-utils.js';
 import { createStaticServer } from '../../serve.js';
-import { readProject, testDmg } from '../../uab.js';
+import { testDmg } from '../../uab.js';
+import { packagesFolder, readProject } from '../project-source.js';
 import { ROOT, loadEngines } from '../engines.js';
 import { FORMATS, TARGETS } from '../package-app.js';
 import { BrowserDriver, browserVersion, findBrowser, findMacApp } from './drivers.js';
@@ -86,7 +87,7 @@ export function projectTools(files, version) {
   const PROJECT = S('Project folder', { minLength: 1 });
   const summary = (dir) => {
     const s = readSettings(dir); const r = readProject(dir); const page = r.files.find((f) => f.path === (s.entry || 'index.html'));
-    return { project: dir, name: s.name || (page && /<title[^>]*>([^<]{1,50})<\/title>/i.exec(new TextDecoder().decode(page.data))?.[1].trim()) || path.basename(dir), id: s.id || null, version: s.version || null, files: r.files.length, size: formatBytes(r.files.reduce((n, f) => n + f.data.length, 0)) };
+    return { project: dir, ...(r.note ? { pages: r.root, note: r.note } : {}), ...(r.needsBuild ? { needsBuild: r.needsBuild } : {}), name: s.name || (page && /<title[^>]*>([^<]{1,50})<\/title>/i.exec(new TextDecoder().decode(page.data))?.[1].trim()) || path.basename(dir), id: s.id || null, version: s.version || null, files: r.files.length, size: formatBytes(r.files.reduce((n, f) => n + f.data.length, 0)) };
   };
 
   return [
@@ -112,7 +113,7 @@ export function projectTools(files, version) {
       } },
 
     { name: 'project_files', title: 'List project files', annotations: READ, inputSchema: obj({ project: PROJECT }, ['project']),
-      description: 'The files that would go into the app. Hidden files, keys, node_modules and dist are never packed, so they are not listed.',
+      description: 'The files that would go into the app. Hidden files, keys, node_modules and finished packages are never packed, so they are not listed.',
       run: ({ project: p }) => { const l = readProject(project(p)).files; return { ...summary(project(p)), list: l.slice(0, 2000).map((f) => `${f.path} (${formatBytes(f.data.length)})`) }; } },
 
     { name: 'file_read', title: 'Read a file', annotations: READ, inputSchema: obj({ path: S('File', { minLength: 1 }), from_line: { type: 'integer', minimum: 1 }, lines: { type: 'integer', minimum: 1 } }, ['path']),
@@ -160,15 +161,16 @@ export function projectTools(files, version) {
     { name: 'project_check', title: 'Check a project', annotations: READ, inputSchema: obj({ project: PROJECT }, ['project']),
       description: 'Finds problems before building: missing files, possible secrets in the code, features that do not work on some platforms, missing phone layout, frameworks that need their own build first.',
       run: ({ project: p }) => {
-        const dir = project(p); const r = analyzeProject(readProject(dir).files, readSettings(dir)); return { project: dir, type: r.projectType, startPage: r.entry, files: r.totalFiles, size: r.totalSizeLabel, frameworks: r.frameworkInfo.frameworks, missingFiles: r.missingResources, security: r.securityFindings, unsupported: r.unsupportedApis, layout: r.responsive.issues, webAddresses: r.externalDependencies.slice(0, 30), advice: r.platformSuggestions };
+        const dir = project(p); const got = readProject(dir); const r = analyzeProject(got.files, readSettings(dir)); return { project: dir, ...(got.note ? { pages: got.root, note: got.note } : {}), ...(got.needsBuild ? { needsBuild: got.needsBuild } : {}), ...(got.choose ? { choose: `The pages are in one of these folders: ${got.choose.join(', ')}` } : {}), type: r.projectType, startPage: r.entry, files: r.totalFiles, size: r.totalSizeLabel, frameworks: r.frameworkInfo.frameworks, missingFiles: r.missingResources, security: r.securityFindings, unsupported: r.unsupportedApis, layout: r.responsive.issues, webAddresses: r.externalDependencies.slice(0, 30), advice: r.platformSuggestions };
       } },
 
     { name: 'project_preview', title: 'See a project run', annotations: { ...READ, openWorldHint: true }, inputSchema: obj({ project: PROJECT, page: S('Page (default: the start page)'), width: { type: 'integer', minimum: 240, maximum: 3840 }, height: { type: 'integer', minimum: 240, maximum: 3840 }, script: S('JavaScript to run in the app first, for example document.querySelector("#start").click()'), wait_ms: { type: 'integer', minimum: 0, maximum: 15000 } }, ['project']),
       description: 'Opens the project in a hidden browser and returns a picture plus every error the page reported. Default size is a phone, 390x844. Use script to click through the app.',
       run: async ({ project: p, page, width = 390, height = 844, script, wait_ms: ms = 600 }) => {
         const dir = project(p); const file = findBrowser(); if (!file) throw new Error('No Chrome-family browser was found. Set UAB_BROWSER to one.');
-        const start = page || readSettings(dir).entry || 'index.html'; at(path.join(dir, start), { exists: true, kind: 'file' });
-        const web = createStaticServer(dir); await new Promise((r) => { web.listen(0, '127.0.0.1', r); });
+        const { root, needsBuild } = readProject(dir); if (needsBuild) throw new Error(needsBuild);
+        const start = page || readSettings(dir).entry || 'index.html'; at(path.join(root, start), { exists: true, kind: 'file' });
+        const web = createStaticServer(root); await new Promise((r) => { web.listen(0, '127.0.0.1', r); });
         const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'uab-shot-')); const errors = []; const d = new BrowserDriver({ file, url: `http://127.0.0.1:${web.address().port}/${start.split(/[\\/]/).map(encodeURIComponent).join('/')}`, hidden: true, folder: tmp, width, height });
         d.on('error-seen', (e) => { if (!/favicon\.ico/.test(e)) errors.push(e); }); d.on('dialog', (x) => errors.push(`The page showed: ${x.message}`));
         try {
@@ -179,14 +181,14 @@ export function projectTools(files, version) {
         } finally { await d.close(); web.close(); web.closeAllConnections(); fs.rmSync(tmp, { recursive: true, force: true }); }
       } },
 
-    { name: 'project_build', title: 'Build packages', annotations: CHANGE, queue: 'build', inputSchema: obj({ project: PROJECT, targets: { type: 'array', items: { type: 'string', enum: TARGET_LIST }, minItems: 1, description: 'For example ["macos:dmg","windows:exe","android:apk"], or ["all"]' }, out: S('Output folder (default: dist inside the project)'), ...SETTINGS, test: { type: 'boolean', description: 'On a Mac: open the finished .dmg and start the app once' } }, ['project', 'targets']),
+    { name: 'project_build', title: 'Build packages', annotations: CHANGE, queue: 'build', inputSchema: obj({ project: PROJECT, targets: { type: 'array', items: { type: 'string', enum: TARGET_LIST }, minItems: 1, description: 'For example ["macos:dmg","windows:exe","android:apk"], or ["all"]' }, out: S('Output folder (default: dist inside the project, or apps when dist holds files of the project itself)'), ...SETTINGS, test: { type: 'boolean', description: 'On a Mac: open the finished .dmg and start the app once' } }, ['project', 'targets']),
       description: 'Builds real packages without a window: .dmg and .app for Mac, .exe/.zip/.msix for Windows, .apk/.aab for Android, .deb/.tar.gz for Linux, PWA, Xcode kit. Every file is checked after it is made. Settings given here win over uab.json. Files of the same name and version in the output folder are replaced. The first Android build makes a signing key outside the project; tell the person to back it up.',
       run: async ({ project: p, targets, out, test, ...set }, ctx) => {
-        const dir = project(p); clean(set); const to = out ? at(out, { write: true, kind: 'folder' }) : at(path.join(dir, 'dist'), { write: true, kind: 'folder' });
+        const dir = project(p); clean(set); const to = out ? at(out, { write: true, kind: 'folder' }) : at(packagesFolder(dir), { write: true, kind: 'folder' });
         if (set.icon) set.icon = at(path.join(dir, set.icon), { exists: true, kind: 'file' });
         const log = await runBuild([dir, `--targets=${targets.join(',')}`, `--out=${to}`, ...Object.entries(set).map(([k, v]) => `--${k}=${v}`), ...(test ? ['--test'] : [])], ctx);
         const made = fs.readFileSync(path.join(to, 'SHA256SUMS.txt'), 'utf8').trim().split('\n').map((l) => { const [h, n] = l.split('  '); return { file: path.join(to, n), size: formatBytes(fs.statSync(path.join(to, n)).size), sha256: h }; });
-        return { built: made, notes: log.split('\n').map((l) => l.trim()).filter((l) => /^(Note|Made|Tested|Nothing|Back)/.test(l)) };
+        return { built: made, notes: log.split('\n').map((l) => l.trim()).filter((l) => /^(Note|Warning|Made|Tested|Nothing|Back)/.test(l)) };
       } },
 
     { name: 'package_verify', title: 'Verify a package', annotations: READ, inputSchema: obj({ file: S('Package file', { minLength: 1 }) }, ['file']),

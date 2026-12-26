@@ -79,7 +79,6 @@ Found while testing it: "Restoring your saved files…" stayed on screen when fi
 
 | # | Improvement | Needs |
 | --- | --- | --- |
-| 15 | Publish v0.1.0 so the broken .dmg is replaced | Owner's decision |
 | 16 | Apple Developer ID signing and notarization | Paid Apple Developer account |
 | 17 | Native Windows window (WebView2), like the Mac one | Windows machine to build and test |
 | 18 | Native Linux window (WebKitGTK) | Linux machine to build and test |

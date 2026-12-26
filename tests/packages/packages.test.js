@@ -8,7 +8,8 @@ import test, { after } from 'node:test';
 import zlib from 'node:zlib';
 import { listZipEntries } from '../../src/utils/zip-utils.js';
 import { loadEngines } from '../../scripts/lib/engines.js';
-import { build, parseArgs, readProject, testDmg } from '../../scripts/uab.js';
+import { findPages, packagesFolder, readProject } from '../../scripts/lib/project-source.js';
+import { build, parseArgs, testDmg } from '../../scripts/uab.js';
 
 const MAC = process.platform === 'darwin';
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'uab-packages-'));
@@ -29,6 +30,39 @@ test('one command makes a checked package for every platform', async () => {
 
 test('hidden files and signing keys are never packed', () => {
   assert.deepEqual(readProject(site).files.map((f) => f.path), ['index.html', 'js/a.js']);
+});
+
+const tree = (name, files) => { const dir = path.join(tmp, name); for (const [p, t] of Object.entries(files)) { const f = path.join(dir, p); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, t); } return fs.realpathSync(dir); };
+const web = async (dir, ...more) => { const log = []; const r = await build([dir, '--targets', 'web', '--out', path.join(tmp, 'web-out'), ...more], (l) => log.push(l)); return { log: log.join('\n'), names: listZipEntries(r[0].data).map((e) => e.name) }; };
+
+test('a React or Vite project is built from its finished pages, never from its source', async () => {
+  const src = { 'package.json': '{"version":"2.3.4","scripts":{"build":"vite build"}}', 'index.html': '<title>Src</title><script type="module" src="/src/main.jsx"></script>', 'src/main.jsx': 'x' };
+  await assert.rejects(web(tree('unbuilt', src)), /npm run build/);
+  await assert.rejects(web(tree('unbuilt-ts', { 'index.html': '<script src="app.ts"></script>', 'app.ts': 'x' })), /cannot run yet/);
+  const vite = tree('vite', { ...src, 'dist/index.html': '<title>Built</title><script src="/assets/a.js"></script>', 'dist/assets/a.js': '1' });
+  const r = await web(vite); assert.match(r.log, /finished pages in dist\//); assert.ok(r.names.includes('assets/a.js') && !r.names.some((n) => /jsx|package\.json/.test(n)), r.names.join());
+  assert.equal(packagesFolder(vite), path.join(vite, 'apps')); await assert.rejects(web(vite, '--out', path.join(vite, 'dist')), /Choose another/);
+  assert.ok(findPages(tree('ng', { 'package.json': src['package.json'], 'dist/shop/browser/index.html': 'x' })).root.endsWith(path.join('ng', 'dist', 'shop', 'browser')));
+});
+
+test('a plain site with its own dist folder keeps it, and finished packages are left out', async () => {
+  const dir = tree('plain', { 'index.html': '<title>P</title><link rel="stylesheet" href="lib/dist/x.css"><script src="src/main.js"></script>', 'src/main.js': '1', 'lib/dist/x.css': 'a{}', 'apps/SHA256SUMS.txt': '', 'apps/old.dmg': 'x', 'releases/Setup.exe': 'x', 'downloads/tool.exe': 'x' });
+  assert.deepEqual(readProject(dir).files.map((f) => f.path), ['downloads/tool.exe', 'index.html', 'lib/dist/x.css', 'src/main.js']);
+  assert.equal(packagesFolder(dir), path.join(dir, 'dist')); assert.doesNotMatch((await web(dir)).log, /Warning/);
+});
+
+test('pages in a subfolder are found, and several are never guessed between', async () => {
+  assert.match((await web(tree('sub', { 'readme.md': 'x', 'site/index.html': '<title>S</title>' }))).log, /pages are in site\//);
+  await assert.rejects(web(tree('two', { 'a/index.html': 'x', 'b/index.html': 'x' })), /a, b/);
+});
+
+test('missing files and wrong capital letters are reported before the app is handed out', async () => {
+  const { log } = await web(tree('refs', { 'index.html': '<title>R</title><!-- <img src="old.png"> --><img src="Logo.PNG"><img alt=x src=gone.png><img src="my%20pic.svg?v=2"><a href="help/">h</a><a href="/">home</a><script>el.innerHTML = \'<img src="made-up.png">\'</script>', 'logo.png': 'x', 'my pic.svg': 'x', 'help/index.html': 'x' }));
+  assert.match(log, /"Logo\.PNG", but the file is called "logo\.png"/); assert.match(log, /"gone\.png", which is not in the folder/); assert.equal(log.match(/Warning/g).length, 2, log);
+});
+
+test('a wrong target is refused with the list, before a signing key is made', async () => {
+  const key = path.join(tmp, 'never.json'); await assert.rejects(build([site, '--targets', 'android,foo', '--key', key], () => {}), /Unknown target "foo".*macos:dmg/); assert.ok(!fs.existsSync(key));
 });
 
 test('the Android key is private and is reused for updates', async () => {

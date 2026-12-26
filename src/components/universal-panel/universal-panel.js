@@ -348,7 +348,7 @@ export function mountUniversalPanel(app, mountNode) {
     if (r.missingResources.length) {
       panelAnalyzer.appendChild(el('h3', {}, 'Missing Local Resources'));
       for (const m of r.missingResources.slice(0, 20)) {
-        panelAnalyzer.appendChild(el('div', { class: 'uab-finding' }, `${m.source} → ${m.reference}`));
+        panelAnalyzer.appendChild(el('div', { class: 'uab-finding' }, m.found ? `${m.source} → ${m.reference} (the file is called ${m.found}; capital letters matter on Android, Linux and the web)` : `${m.source} → ${m.reference}`));
       }
     }
 

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.1 (2026-12-27)
+- **Fixed**: a React, Vue or Vite project was packed as source code, so the finished app opened blank. The finished pages in `dist`, `build`, `out` or `www` are now found and used; without them, you are told to run the build first.
+- **Fixed**: folders named `dist` or `releases` inside a site, such as `vendor/bootstrap/dist`, were left out of the app without a word.
+- **Fixed**: finished packages could end up inside the next build.
+- **Added**: warnings for missing files, and for names with the wrong capital letters, which work on a Mac but not on Android, Linux or a website.
+- **Added**: a project whose pages are in one subfolder just works; a wrong target lists the right ones.
+- **Changed**: the AI assistant tools follow the same rules when they list, check, preview, load and build a project.
+
 ## 0.1.0 (2026-12-26)
 - **Fixed**: Mac disk images that macOS could not open; ZIP files that Finder refused; Cancel in the build queue; Option shortcuts on a Mac; stale files after an update; the command-line web export; the release script on a Mac.
 - **Added**: MCP server with 33 tools (`scripts/mcp-server.js`), native Mac app, `scripts/uab.js`, `.deb`, platform cards, package tests, checks of every package in CI.

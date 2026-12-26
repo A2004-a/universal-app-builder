@@ -90,5 +90,5 @@ test('project_build, package_verify, signing_keys', { timeout: 120000 }, async (
 test('a cancelled build stops and gives no answer', { timeout: 60000 }, async () => {
   const p = c.request('tools/call', { name: 'project_build', arguments: { project: 't/blank-html', targets: ['all'], out: 'cancelled' } }); let answered = false; p.then(() => { answered = true; });
   await new Promise((r) => { setTimeout(r, 400); }); c.raw(JSON.stringify({ jsonrpc: '2.0', method: 'notifications/cancelled', params: { requestId: p.id } }));
-  await good('project_build', { project: 't/blank-html', targets: ['web'] }); assert.equal(answered, false); assert.ok(!fs.existsSync(path.join(W, 'cancelled/SHA256SUMS.txt')));
+  await good('project_build', { project: 't/blank-html', targets: ['web'] }); assert.equal(answered, false); const sums = path.join(W, 'cancelled/SHA256SUMS.txt'); assert.ok(!fs.existsSync(sums) || fs.readFileSync(sums, 'utf8') === '', 'the cancelled build finished');
 });

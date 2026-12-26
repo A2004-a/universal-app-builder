@@ -5,7 +5,7 @@ import os from 'node:os';
 import vm from 'node:vm';
 import { createStaticServer } from '../../serve.js';
 import { formatBytes } from '../../../src/utils/bytes.js';
-import { readProject } from '../../uab.js';
+import { readProject } from '../project-source.js';
 import { ROOT } from '../engines.js';
 import { BrowserDriver, MacDriver, findBrowser, findMacApp } from './drivers.js';
 import { workspaceDir } from './files.js';
@@ -117,7 +117,7 @@ export function appTools(files, { saveDir } = {}) {
       const ok = await ask(`A.until(()=>${t},${s * 1000})`, s * 1000 + 10000); if (!ok) throw new Error(`Still not there after ${s} seconds.`); return { ok: true, state: await ask('A.state()') };
     }),
     tool('app_load', 'Load a project into the app', 'Puts a project folder (or one .html file) into the app and fills in its details from uab.json and icon.png. Starts a fresh saved project unless keep_settings is set, so the previous one stays saved.', obj({ project: S('Project folder or .html file', { minLength: 1 }), keep_settings: { type: 'boolean', description: 'Keep the name, icon and options that are in the app now' }, add: { type: 'boolean', description: 'Add to the files in the app instead of replacing them' } }, ['project']), CHANGE, async ({ project, keep_settings: keep, add }, ctx) => {
-      const from = files.at(project, { exists: true }); const r = readProject(from); if (!r.files.length) throw new Error('That folder has no files to load.'); if (!d?.alive) throw new Error(ended);
+      const from = files.at(project, { exists: true }); const r = readProject(from); if (r.needsBuild) throw new Error(r.needsBuild); if (!r.files.length) throw new Error('That folder has no files to load.'); if (!d?.alive) throw new Error(ended);
       const cfg = path.join(r.dir, 'uab.json'); let s = {}; if (!r.single && fs.existsSync(cfg)) { try { s = JSON.parse(fs.readFileSync(cfg, 'utf8')); } catch (e) { throw new Error(`uab.json is not valid JSON: ${e.message}`); } }
       await page('A.drop();return "";'); for (const [i, f] of r.files.entries()) { ctx.progress(f.path); await send(`f${i}`, f.data); }
       await act(`(()=>{window.h2aGo('files');${add ? '' : 'if(H2A_files().length)document.getElementById("clearBtn").click();'}${keep || add ? '' : 'document.getElementById("projNew").click();'}return A.addFiles(${q(r.files.map((f, i) => ({ key: `f${i}`, path: f.path })))})})()`);

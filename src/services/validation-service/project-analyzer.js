@@ -87,7 +87,19 @@ export function analyzeProject(rawFiles = [], meta = {}) {
   }));
 
   const inventory = { html: [], css: [], js: [], images: [], fonts: [], media: [], data: [], other: [] };
-  const fileSet = new Set(files.map((f) => f.path.toLowerCase()));
+  const exact = new Set(files.map((f) => f.path));
+  const byLower = new Map(files.map((f) => [f.path.toLowerCase(), f.path]));
+  /** Notes a reference to a file that is not there, or whose name differs only in capital letters. */
+  const checkRef = (source, ref) => {
+    if (/\$\{|\{\{|<%/.test(ref)) return; // filled in by a template while the page runs
+    let clean = resolveRelativePath(source, ref);
+    if (!clean) return;
+    try { clean = decodeURIComponent(clean); } catch { /* a plain % in the name */ }
+    if (exact.has(clean) || exact.has(`${clean}/index.html`)) return;
+    const found = byLower.get(clean.toLowerCase());
+    if (missingResources.some((m) => m.source === source && m.reference === ref)) return;
+    missingResources.push(found ? { source, reference: ref, found } : { source, reference: ref });
+  };
   const externalSet = new Set();
   const missingResources = [];
   const unsupportedApis = [];
@@ -210,15 +222,13 @@ export function analyzeProject(rawFiles = [], meta = {}) {
       if (/@media\b/i.test(text)) hasMediaQueries = true;
       if (/<link[^>]+rel\s*=\s*["']?manifest["']?/i.test(text)) hasManifestLink = true;
 
-      const refRe = /\b(?:src|href)\s*=\s*["']([^"']+)["']/gi;
+      const refRe = /<[a-z][^>]*?\s(?:src|href)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/gi;
       let rm;
-      while ((rm = refRe.exec(text)) !== null) {
-        const ref = rm[1].trim();
+      const tags = text.replace(/<!--[\s\S]*?-->/g, '').replace(/(<script\b[^>]*>)[\s\S]*?<\/script>/gi, '$1'); // not comments or code
+      while ((rm = refRe.exec(tags)) !== null) {
+        const ref = (rm[1] ?? rm[2] ?? rm[3]).trim();
         if (!ref || ref.startsWith('#') || /^(https?:|data:|blob:|mailto:|tel:|javascript:|\/\/)/i.test(ref)) continue;
-        const resolved = resolveRelativePath(f.path, ref);
-        if (resolved && !fileSet.has(resolved.toLowerCase())) {
-          missingResources.push({ source: f.path, reference: ref });
-        }
+        checkRef(f.path, ref);
       }
     }
 
@@ -229,11 +239,8 @@ export function analyzeProject(rawFiles = [], meta = {}) {
       let cm;
       while ((cm = cssUrlRe.exec(text)) !== null) {
         const ref = cm[1].trim();
-        if (!ref || /^(https?:|data:|blob:|\/\/)/i.test(ref)) continue;
-        const resolved = resolveRelativePath(f.path, ref);
-        if (resolved && !fileSet.has(resolved.toLowerCase())) {
-          missingResources.push({ source: f.path, reference: ref });
-        }
+        if (!ref || /^(https?:|data:|blob:|\/\/|#)/i.test(ref)) continue;
+        checkRef(f.path, ref);
       }
     }
   }

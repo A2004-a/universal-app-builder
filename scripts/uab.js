@@ -9,9 +9,11 @@ import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { pathToFileURL } from 'node:url';
+import { analyzeProject } from '../src/services/validation-service/project-analyzer.js';
 import { slugify } from '../src/utils/path-safety.js';
 import { ROOT } from './lib/engines.js';
 import { FORMATS, TARGETS, packageApp } from './lib/package-app.js';
+import { packagesFolder, readProject } from './lib/project-source.js';
 import { defaultKeyFile, signingKey } from './lib/signing-key.js';
 
 const HELP = `Turn a folder of web files into apps.
@@ -28,14 +30,13 @@ const HELP = `Turn a folder of web files into apps.
   --entry <page.html>   Start page (default: index.html)
   --size <1100x750>     Desktop window size
   --background <#hex>   Colour shown while the app loads
-  --out <folder>        Where the files go (default: ./dist)
+  --out <folder>        Where the files go (default: ./dist, or ./apps when dist holds other files)
   --key <file.json>     Android signing key (default: one per app in ~/.universal-app-builder/keys)
   --test                On a Mac: open the finished .dmg, check its signature and start the app once
 
 Options can also live in uab.json inside the folder, for example {"name":"My App","id":"com.me.app"}.`;
 
 const FLAGS = ['name', 'id', 'version', 'code', 'targets', 'icon', 'entry', 'size', 'background', 'out', 'key', 'category', 'copyright'];
-const SKIP = new Set(['node_modules', 'dist', 'releases', '__MACOSX']);
 
 export function parseArgs(argv) {
   const o = { _: [] };
@@ -48,25 +49,6 @@ export function parseArgs(argv) {
     if (o[m[1]] === undefined) throw new Error(`--${m[1]} needs a value`);
   }
   return o;
-}
-
-/** Reads the web files. Hidden files (.env, .git …), keys, node_modules and links that leave the folder are never packed. */
-export function readProject(input, skipDir = null) {
-  const full = path.resolve(input);
-  if (!fs.existsSync(full)) throw new Error(`${input} does not exist.`);
-  if (fs.statSync(full).isFile()) return { dir: path.dirname(full), single: true, files: [{ path: 'index.html', data: new Uint8Array(fs.readFileSync(full)) }] };
-  const files = []; const root = fs.realpathSync(full);
-  const walk = (dir, rel) => {
-    for (const d of fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1))) {
-      if ((d.name.startsWith('.') && d.name !== '.well-known') || SKIP.has(d.name) || /\.(jks|keystore|p12|pfx|pem|mobileprovision)$/i.test(d.name)) continue;
-      const p = path.join(dir, d.name); const real = fs.realpathSync(p);
-      if (real === skipDir || (d.isSymbolicLink() && !real.startsWith(root + path.sep))) continue;
-      const r = rel ? `${rel}/${d.name}` : d.name;
-      if (fs.statSync(p).isDirectory()) { if (!d.isSymbolicLink()) walk(p, r); } else if (r !== 'uab.json') files.push({ path: r, data: new Uint8Array(fs.readFileSync(p)) });
-    }
-  };
-  walk(root, '');
-  return { dir: root, single: false, files };
 }
 
 const run = promisify(execFile);
@@ -93,13 +75,17 @@ export async function testDmg(file) {
 export async function build(argv, print = console.log) {
   const args = parseArgs(argv);
   if (!args._[0]) throw new Error('Say which folder or .html file to build.');
-  const outDir = path.resolve(args.out || 'dist');
-  const { dir, single, files } = readProject(args._[0], fs.existsSync(outDir) ? fs.realpathSync(outDir) : null);
+  const real = (p) => (fs.existsSync(p) ? fs.realpathSync(p) : p);
+  const outDir = args.out ? path.resolve(args.out) : packagesFolder(real(process.cwd()));
+  const project = readProject(args._[0], real(outDir)); const { dir, root, single, files } = project;
+  if (!single && real(outDir) === root) throw new Error('--out is the folder with your web pages. Choose another one, so the packages do not end up inside the app.');
+  if (project.needsBuild) throw new Error(project.needsBuild);
+  if (project.choose) throw new Error(`There is no .html page in the folder itself, but these subfolders have one: ${project.choose.slice(0, 8).join(', ')}. Pass the one you want.`);
   const json = (n) => { const f = path.join(dir, n); if (single || !fs.existsSync(f)) return {}; try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { throw new Error(`${n} is not valid JSON: ${e.message}`); } };
   const o = { ...json('uab.json'), ...args }; const pkg = json('package.json');
   const entry = o.entry || (files.some((f) => f.path === 'index.html') ? 'index.html' : files.find((f) => /^[^/]+\.html?$/i.test(f.path))?.path);
   const page = files.find((f) => f.path === entry);
-  if (!page) throw new Error(entry ? `The start page ${entry} is not in the folder.` : 'There is no .html page in the folder. If this project has a build step, run it first and pass its output folder.');
+  if (!page) throw new Error(entry ? `The start page ${entry} is not in the folder.` : 'There is no .html page in the folder. If this project has a build step, run it first.');
   const title = /<title[^>]*>([^<]{1,50})<\/title>/i.exec(new TextDecoder().decode(page.data))?.[1].trim();
   const name = String(o.name || title || path.basename(single ? args._[0].replace(/\.html?$/i, '') : dir)); const slug = slugify(name);
   const id = o.id || `com.example.${slug.replace(/[^a-z0-9]/gi, '').toLowerCase().replace(/^\d+/, '') || 'app'}`;
@@ -108,17 +94,24 @@ export async function build(argv, print = console.log) {
   const code = Number(o.code || 1); if (!Number.isInteger(code) || code < 1) throw new Error('--code must be a whole number, 1 or higher.');
   const size = /^(\d{3,4})x(\d{3,4})$/.exec(o.size || '1100x750'); if (!size) throw new Error('--size looks like 1100x750.');
   if (o.background && !/^#[0-9a-f]{6}$/i.test(o.background)) throw new Error('--background looks like #1c5fd0.');
-  const targets = String(o.targets || 'all').split(',').map((t) => t.trim()).filter(Boolean).flatMap((t) => (t === 'all' ? TARGETS : [t]));
-  const iconFile = o.icon ? path.resolve(args.icon ? '.' : dir, o.icon) : ['icon.png', 'icons/icon-512.png', 'icon-512.png'].map((n) => path.join(dir, n)).find((f) => !single && fs.existsSync(f));
+  const targets = String(o.targets || 'all').split(',').map((t) => t.trim().toLowerCase()).filter(Boolean).flatMap((t) => (t === 'all' ? TARGETS : [t]));
+  const known = Object.entries(FORMATS).flatMap(([p, f]) => [p, ...f.map((x) => `${p}:${x}`)]); const wrong = targets.find((t) => !known.includes(t));
+  if (wrong) throw new Error(`Unknown target "${wrong}". Use all, or any of: ${known.join(', ')}.`);
+  const iconFile = o.icon ? path.resolve(args.icon ? '.' : dir, o.icon) : ['icon.png', 'icons/icon-512.png', 'icon-512.png'].flatMap((n) => [path.join(dir, n), path.join(root, n)]).find((f) => !single && fs.existsSync(f));
+  if (project.note) print(`Note: ${project.note}`);
   if (/^com\.example\./.test(id)) print(`Note: ${id} is only for testing. Pass --id with your own ID before you publish; it cannot change later.`);
   if (!iconFile) print('Note: no icon found, so the default icon is used. Pass --icon with a square PNG.');
+
+  const missing = analyzeProject(files, { entry }).missingResources;
+  for (const m of missing.slice(0, 8)) print(m.found ? `Warning: ${m.source} asks for "${m.reference}", but the file is called "${m.found}". That works on a Mac, not on Android, Linux or a website.` : `Warning: ${m.source} uses "${m.reference}", which is not in the folder.${/node_modules\//.test(m.reference) ? ' node_modules is never packed: copy the file into your site.' : ''}`);
+  if (missing.length > 8) print(`Warning: ${missing.length - 8} more files are missing.`);
 
   let key = null;
   if (targets.some((t) => t.startsWith('android'))) {
     const file = path.resolve(o.key || defaultKeyFile(id)); const r = await signingKey(file, name); key = r.key;
     if (r.created) print(`Made a new Android signing key: ${file}\n  Back it up and keep it private. Updates need the same key.`);
   }
-  fs.mkdirSync(outDir, { recursive: true });
+  fs.mkdirSync(outDir, { recursive: true }); fs.appendFileSync(path.join(outDir, 'SHA256SUMS.txt'), ''); // marks the folder as packages, even if the build stops half-way
   const results = await packageApp({ name, id, version, code, entry, slug, files, icon: new Uint8Array(fs.readFileSync(iconFile || path.join(ROOT, 'public/icons/generated/icon-1024.png'))),
     width: Number(size[1]), height: Number(size[2]), background: o.background, category: o.category, copyright: o.copyright,
     onProgress: (r) => { fs.writeFileSync(path.join(outDir, r.name), r.data); print(`  ${r.name.padEnd(44)} ${r.sizeLabel.padStart(9)}  ${r.note}`); } }, targets, { key });
@@ -128,11 +121,12 @@ export async function build(argv, print = console.log) {
     if (process.platform !== 'darwin' || !dmg) print('Nothing to start: --test needs a Mac and the macos:dmg target.');
     else { const t = await testDmg(path.join(outDir, dmg.name)); print(`Tested ${dmg.name}: the disk opens, the signature is valid and ${t.started ? `the app shows "${t.title}"` : 'the app was not started, because macOS marks it as downloaded'}.`); }
   }
+  results.folder = outDir;
   return results;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(fs.realpathSync(process.argv[1])).href) {
   const [cmd, ...rest] = process.argv.slice(2);
-  if (cmd === 'build' && !rest.includes('--help')) build(rest).then((r) => console.log(`${r.length} files are ready.`)).catch((e) => { console.error(`Error: ${e.message}`); process.exitCode = 1; });
+  if (cmd === 'build' && !rest.includes('--help')) build(rest).then((r) => console.log(`${r.length} ${r.length === 1 ? 'file is' : 'files are'} ready in ${((rel) => (rel.startsWith('..') ? r.folder : rel || 'this folder'))(path.relative(process.cwd(), r.folder))}`)).catch((e) => { console.error(`Error: ${e.message}`); process.exitCode = 1; });
   else { console.log(HELP); if (cmd && !['help', '--help', 'build'].includes(cmd)) process.exitCode = 1; }
 }

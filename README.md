@@ -43,15 +43,15 @@ Every file is checked after it is made: contents, checksum and, where there is o
 
 ## Download
 
-Version 0.1.0 of the builder itself. All files and checksums are on the [release page](https://github.com/A2004-a/universal-app-builder/releases/tag/v0.1.0).
+Version 0.1.1 of the builder itself. All files and checksums are on the [release page](https://github.com/A2004-a/universal-app-builder/releases/tag/v0.1.1).
 
 | | Download | Size |
 | --- | --- | ---: |
-| **Mac** | [`.dmg`](https://github.com/A2004-a/universal-app-builder/releases/download/v0.1.0/universal-app-builder-v0.1.0-macos.dmg) | 3.7 MB |
-| **Windows** | [`.zip`](https://github.com/A2004-a/universal-app-builder/releases/download/v0.1.0/universal-app-builder-v0.1.0-win-x64.zip) or [`.exe`](https://github.com/A2004-a/universal-app-builder/releases/download/v0.1.0/universal-app-builder-v0.1.0-win-x64.exe) | 1.2 or 2.7 MB |
-| **Android** | [`.apk`](https://github.com/A2004-a/universal-app-builder/releases/download/v0.1.0/universal-app-builder-v0.1.0.apk) | 1.5 MB |
-| **Linux** | [`.deb`](https://github.com/A2004-a/universal-app-builder/releases/download/v0.1.0/universal-app-builder-v0.1.0-linux.deb) or [`.tar.gz`](https://github.com/A2004-a/universal-app-builder/releases/download/v0.1.0/universal-app-builder-v0.1.0-linux.tar.gz) | 1.5 or 1.3 MB |
-| **Your own site** | [PWA `.zip`](https://github.com/A2004-a/universal-app-builder/releases/download/v0.1.0/universal-app-builder-v0.1.0-pwa.zip) | 1.4 MB |
+| **Mac** | [`.dmg`](https://github.com/A2004-a/universal-app-builder/releases/download/v0.1.1/universal-app-builder-v0.1.1-macos.dmg) | 3.7 MB |
+| **Windows** | [`.zip`](https://github.com/A2004-a/universal-app-builder/releases/download/v0.1.1/universal-app-builder-v0.1.1-win-x64.zip) or [`.exe`](https://github.com/A2004-a/universal-app-builder/releases/download/v0.1.1/universal-app-builder-v0.1.1-win-x64.exe) | 1.2 or 2.7 MB |
+| **Android** | [`.apk`](https://github.com/A2004-a/universal-app-builder/releases/download/v0.1.1/universal-app-builder-v0.1.1.apk) | 1.5 MB |
+| **Linux** | [`.deb`](https://github.com/A2004-a/universal-app-builder/releases/download/v0.1.1/universal-app-builder-v0.1.1-linux.deb) or [`.tar.gz`](https://github.com/A2004-a/universal-app-builder/releases/download/v0.1.1/universal-app-builder-v0.1.1-linux.tar.gz) | 1.5 or 1.3 MB |
+| **Your own site** | [PWA `.zip`](https://github.com/A2004-a/universal-app-builder/releases/download/v0.1.1/universal-app-builder-v0.1.1-pwa.zip) | 1.4 MB |
 
 The apps are not registered with Apple or Microsoft, so the first start shows a warning:
 
@@ -89,7 +89,7 @@ node scripts/uab.js build ./my-site --targets macos:dmg,windows:exe --icon icon.
 
 The files go to `dist/`. Run `node scripts/uab.js` to see every option.
 
-> **Using React, Vue or another framework?** Run its build first, then give the builder the output folder, often `dist` or `build`.
+> **Using React, Vue or another framework?** Run its build (`npm run build`), then give the command line the project folder: it finds the finished pages by itself. In the app, add the output folder, often `dist` or `build`.
 
 ## Use it with an AI assistant
 

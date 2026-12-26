@@ -69,7 +69,7 @@ export interface ProjectAnalysisReport {
   totalBytes: number;
   inventory: Record<string, string[]>;
   externalDependencies: string[];
-  missingResources: Array<{ source: string; reference: string }>;
+  missingResources: Array<{ source: string; reference: string; found?: string }>;
   responsive: { hasViewport: boolean; hasMediaQueries: boolean; issues: string[] };
   unsupportedApis: Array<{ api: string; platforms: string[]; source: string }>;
   securityFindings: Array<{ severity: 'low' | 'medium' | 'high'; rule: string; source: string; detail: string }>;
