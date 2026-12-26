@@ -1,6 +1,8 @@
 <p align="center">
-  <img src="./public/icons/logo-lockup.svg" alt="Universal App Builder" width="420">
+  <img src="./public/icons/generated/icon-192.png" alt="" width="96">
 </p>
+
+<h1 align="center">Universal App Builder</h1>
 
 <p align="center">
   <b>Turn a folder of web files into real apps for Mac, Windows, Android, Linux, iPhone and the web.</b><br>
