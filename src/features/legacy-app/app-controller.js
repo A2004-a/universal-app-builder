@@ -197,7 +197,7 @@ function render() {
   $('fileFilter').hidden = files.length < 12; const q = $('fileFilter').hidden ? '' : $('fileFilter').value.trim().toLowerCase(), shown = q ? files.filter(x => x.path.toLowerCase().includes(q)) : files;
   for (const f of shown.slice(0, 300)) {
     const row = document.createElement('div'); row.className = 'file' + (isBigFile(f.size) ? ' big' : ''); row.dataset.path = f.path; if (isBigFile(f.size)) row.title = 'Large file: it makes the APK bigger and slower to install';
-    row.innerHTML = '<span class="p"></span><span class="s"></span><button class="x" title="Remove">✕</button>';
+    row.innerHTML = '<span class="p" role="button" tabindex="0" title="View or edit"></span><span class="s"></span><button class="x" title="Remove">✕</button>';
     row.children[0].textContent = f.path; row.children[1].textContent = fmt(f.size); row.children[2].setAttribute('aria-label', 'Remove ' + f.path);
     row.children[2].onclick = () => { const nx = files.filter(x => x !== f && !(x.derived && x.path === f.path.replace(/\.(md|markdown)$/i, '.html'))); const at = [...list.children].indexOf(row); removeWithUndo(nx, 'Removed ' + f.path.split('/').pop() + '.'); setTimeout(() => { try { const xs = list.querySelectorAll('.file .x'); const t = xs[Math.min(at, xs.length - 1)] || $('exampleBtn'); if (t) t.focus(); } catch (e) {} }, 0); };
     list.appendChild(row);
@@ -251,8 +251,6 @@ $('inZip').onchange = e => { if (e.target.files[0]) loadZip(e.target.files[0]); 
   const TXT = /\.(html?|css|m?js|json|txt|md|markdown|svg|xml|csv|ts|webmanifest)$/i, IMG = /\.(png|jpe?g|gif|webp)$/i;
   const list = $('fileList'), dlg = $('fedit'), body = $('feBody'), save = $('feSave');
   let cur = null, area = null, orig = '', crlf = false, url = '';
-  const mark = () => list.querySelectorAll('.file[data-path] .p').forEach(p => { p.setAttribute('role', 'button'); p.tabIndex = 0; p.title = 'View or edit'; });
-  new MutationObserver(mark).observe(list, { childList: true }); mark();
   const dirty = () => area && area.value !== orig;
   const close = () => { if (dirty() && !confirm('Discard your changes?')) return; dlg.close(); };
   async function open(path) {
@@ -1591,7 +1589,7 @@ async function iconAt(n) {
 const PUB = !!(window.claude && typeof window.claude.use === 'function');
 const ZIP_NEXT = {
   ios: 'Next: right-click the .zip > Extract All, then upload the extracted folder to any HTTPS host (GitHub Pages, Netlify). Open the link in Safari on the iPhone > Share > Add to Home Screen. A website cannot be installed straight from a .zip.',
-  xcode: 'Next: extract the .zip on a Mac, then follow README inside it (File > New > Project in Xcode, then add the files). An Xcode project is always a folder, so a .zip is the only way to carry it.',
+  xcode: 'Next: unzip it on a Mac, double-click WebApp.xcodeproj, choose your team under Signing & Capabilities and press Run. README-Xcode.txt inside has the steps.',
   store: 'Next: extract the .zip. The icons and checklist inside are for the store upload forms, not for running the app.',
   play: 'Next: extract the .zip and open the folder in Android Studio (or push it to GitHub) to build the .aab; see README-PLAY.txt inside. To just install and run the app on a phone, use \"Build APK\" instead: it needs no extracting.'
 };
@@ -1745,7 +1743,8 @@ function injectHead(html, add, atEnd) {
 $('iosPwa').onclick = async () => {
   const b = $('iosPwa'); b.disabled = true;
   try {
-    const { out, entry, appName } = await iosBundle();
+    const bundle = await iosBundle(), { entry, appName } = bundle, moved = window.H2A_relativePaths ? window.H2A_relativePaths(bundle.out) : { files: bundle.out }, out = moved.files.slice();
+    if (moved.needsRoot) log('iOS web app: some addresses in your code start with "/". Put the app at the root of a web address, such as https://app.example.com/, not in a subfolder.', 'w');
     const pre = '../'.repeat(entry.split('/').length - 1), full = $('fullscreen').checked, theme = autoBg || (customIcon ? '#3ddc84' : autoColour());
     const orient = ({ '-1': 'any', '1': 'portrait', '7': 'portrait', '0': 'landscape', '6': 'landscape' })[$('orient').value] || 'any';
     const meta = `<link rel="manifest" href="${pre}manifest.webmanifest"><link rel="apple-touch-icon" href="${pre}apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="${escH(appName)}"><meta name="apple-mobile-web-app-status-bar-style" content="${full ? 'black-translucent' : 'default'}"><meta name="theme-color" content="${theme}">`;
@@ -1767,7 +1766,7 @@ $('iosPwa').onclick = async () => {
       "self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.map(x=>{if(x!==CACHE&&x.startsWith(PREFIX))return caches.delete(x);if(/^h2a-\\d+$/.test(x))return caches.open(x).then(c=>c.keys()).then(q=>q.every(r=>r.url.startsWith(self.registration.scope))&&caches.delete(x))}))).then(()=>self.clients.claim()))});\n" +
       "self.addEventListener('fetch',e=>{if(e.request.method!=='GET')return;e.respondWith(caches.open(CACHE).then(c=>c.match(e.request,{ignoreSearch:true})).then(r=>r||fetch(e.request)))});\n";
     const readme = ['iOS web app: ' + appName, '',
-      '1. Upload every file in this ZIP to an HTTPS static host (GitHub Pages, Netlify, Cloudflare Pages, Vercel). Keep the folder structure.',
+      '1. Upload every file in this ZIP to an HTTPS static host (GitHub Pages, Netlify, Cloudflare Pages, Vercel). Keep the folder structure.' + (moved.needsRoot ? ' Use the root of a web address, not a subfolder.' : ''),
       '2. On the iPhone or iPad, open the site in Safari, tap Share, then "Add to Home Screen".',
       '3. Open it from the home screen. It runs like an app and works offline after the first visit.', '',
       'Notes:', '- HTTPS is required for offline mode. Opening these files straight from a disk or a local file will not work.',
@@ -1783,117 +1782,22 @@ $('iosPwa').onclick = async () => {
   } catch (e) { log(e instanceof RangeError ? 'Not enough memory to build. Try fewer or smaller files.' : (e.message || String(e)), 'e'); }
   finally { b.disabled = false; }
 };
-const SWIFT = `import SwiftUI
-import WebKit
-
-@main
-struct WebApp: App {
-    var body: some Scene {
-        WindowGroup {
-            WebView()__FULL__
-        }
-    }
-}
-
-struct WebView: UIViewRepresentable {
-    func makeCoordinator() -> Coordinator { Coordinator() }
-
-    func makeUIView(context: Context) -> WKWebView {
-        let config = WKWebViewConfiguration()
-        config.allowsInlineMediaPlayback = true
-        config.mediaTypesRequiringUserActionForPlayback = []
-        let web = WKWebView(frame: .zero, configuration: config)
-        web.uiDelegate = context.coordinator
-        web.allowsBackForwardNavigationGestures = true
-        if let dir = Bundle.main.url(forResource: "www", withExtension: nil) {
-            web.loadFileURL(dir.appendingPathComponent("index.html"), allowingReadAccessTo: dir)
-        }
-        return web
-    }
-
-    func updateUIView(_ web: WKWebView, context: Context) {}
-
-    final class Coordinator: NSObject, WKUIDelegate {
-        private func show(_ alert: UIAlertController) {
-            let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
-            scene?.keyWindow?.rootViewController?.present(alert, animated: true)
-        }
-        func webView(_ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping () -> Void) {
-            let a = UIAlertController(title: nil, message: message, preferredStyle: .alert)
-            a.addAction(UIAlertAction(title: "OK", style: .default) { _ in completionHandler() })
-            show(a)
-        }
-        func webView(_ webView: WKWebView, runJavaScriptConfirmPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping (Bool) -> Void) {
-            let a = UIAlertController(title: nil, message: message, preferredStyle: .alert)
-            a.addAction(UIAlertAction(title: "Cancel", style: .cancel) { _ in completionHandler(false) })
-            a.addAction(UIAlertAction(title: "OK", style: .default) { _ in completionHandler(true) })
-            show(a)
-        }
-        func webView(_ webView: WKWebView, runJavaScriptTextInputPanelWithPrompt prompt: String, defaultText: String?, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping (String?) -> Void) {
-            let a = UIAlertController(title: nil, message: prompt, preferredStyle: .alert)
-            a.addTextField { $0.text = defaultText }
-            a.addAction(UIAlertAction(title: "Cancel", style: .cancel) { _ in completionHandler(nil) })
-            a.addAction(UIAlertAction(title: "OK", style: .default) { _ in completionHandler(a.textFields?.first?.text) })
-            show(a)
-        }
-        func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for navigationAction: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
-            if navigationAction.targetFrame == nil { webView.load(navigationAction.request) }
-            return nil
-        }
-    }
-}
-`;
 $('iosKit').onclick = async () => {
   const b = $('iosKit'); b.disabled = true;
   try {
     const { out, appName } = await iosBundle();
-    { // pages opened from files in an iPhone app usually cannot fetch() local files or load ES modules
-      const risky = out.filter(f => /\.(html?|m?js)$/i.test(f.path)).filter(f => /type\s*=\s*["']module["']|\bimport\s*\(|\bfetch\s*\(\s*[`"'](?!https?:|data:|blob:|\/\/)/.test(new TextDecoder().decode(f.data))).map(f => f.path);
-      if (risky.length) log('Xcode kit: ' + risky.slice(0, 3).join(', ') + (risky.length > 3 ? ' and ' + (risky.length - 3) + ' more' : '') + ' load local files with fetch() or ES modules. These are usually blocked when an iPhone app opens pages from files. If the app shows a blank page or missing data, use the iOS web app (.zip for a web host) instead, or put the data inside the page.', 'w');
-    }
-    const o = $('orient').value, orientTxt = o === '1' || o === '7' ? 'Portrait only' : o === '0' || o === '6' ? 'Landscape only' : 'all orientations';
+    const o = $('orient').value;
     const bundleId = $('pkg').value.trim().replace(/_/g, '-');
     if (!/^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/.test(bundleId)) throw new Error('The Bundle ID \"' + bundleId + '\" is not valid for Apple. Use only letters, digits, hyphens and dots, like com.yourname.myapp.');
     if ([...appName].length > 30) log('Xcode kit: the app name is ' + [...appName].length + ' characters. The App Store shows only 30 in the title, so shorten it or use a shorter name in App Store Connect.', 'w');
     if (customIcon && customIcon.naturalWidth && customIcon.naturalWidth < 1024) log('Xcode kit: your icon image is ' + customIcon.naturalWidth + ' px wide and is scaled up to the 1024 px App Store icon, so it may look soft. Use a 1024 px image for a sharp icon.', 'w');
-    const prodName = appName.replace(/[^\p{L}\p{M}\p{N} \-]+/gu, '').replace(/\s+/g, ' ').trim() || 'WebApp'; // Xcode rejects quotes, slashes and <> in a Product Name
-    const readme = ['Xcode kit for ' + appName, '', 'Needs a Mac with Xcode 26 or newer. Apple has required Xcode 26 (the iOS 26 SDK) for every App Store upload since April 28, 2026.', '',
-      '1. In Xcode: File > New > Project > iOS > App. Interface: SwiftUI. Language: Swift.',
-      '   Product Name: ' + prodName + '    Bundle Identifier: ' + bundleId,
-      '2. In the project navigator, delete ContentView.swift and the file named "<Product Name>App.swift" (Move to Trash).',
-      '3. Drag WebApp.swift from this kit into the project. Tick "Copy items if needed" and your app target.',
-      '4. Drag the "www" folder in. Choose "Create folder references" (the folder turns blue). Keep the name "www".',
-      '5. Open Assets.xcassets > AppIcon and drop AppIcon-1024.png into the 1024 slot. Also drag PrivacyInfo.xcprivacy in (tick "Copy items if needed" and your app target): it is Apple\'s privacy manifest and says the app shell does not track people.',
-      '6. Target > General: set the minimum iOS version to 15.0 or newer. Under Deployment Info, allow: ' + orientTxt + '.',
-      '7. ' + (prodName !== appName ? 'The name under the icon: Target > General > Display Name, type: ' + appName + '. (Xcode does not allow every character in a Product Name.)\n   Then pick' : 'Pick') + ' a Simulator or your iPhone and press Run.', '',
-      'Installing on a real iPhone needs signing (Signing & Capabilities > Team).',
-      '- A free Apple ID works for your own device, and the app must be reinstalled every 7 days.',
-      '- TestFlight and the App Store need the paid Apple Developer Program.', '',
-      'fetch() of local files and <script type="module"> are usually blocked when pages open from files. If your app needs them, use the iOS web app (.zip for a web host) instead.',
-      'JavaScript, localStorage, IndexedDB, alert/confirm/prompt and swipe-back work. Camera, microphone and location need extra Info.plist usage descriptions and Swift code.',
-      'AppIcon-1024.png is scaled up from the preview icon. Replace it with a sharper 1024x1024 PNG if you have one.'].join('\n');
     const entries = out.map(f => ({ name: 'www/' + f.path, data: f.data, store: STORED_RE.test(f.path) }));
-    entries.push({ name: 'WebApp.swift', data: enc(SWIFT.replace('__FULL__', $('fullscreen').checked ? '.ignoresSafeArea()' : '')) },
-      { name: 'AppIcon-1024.png', data: await rgbPng(1024), store: true }, { name: 'README-Xcode.txt', data: enc(readme) });
     { // v1.0.5: finished project + cloud build, so no manual Xcode project and no Mac are needed
       const icon = await rgbPng(1024), vName0 = $('verName').value.trim() || '1.0', vName = (/^\d+(\.\d+){0,2}$/.test(vName0) ? vName0 : '1.0'), vCode = String(parseVersionCode($('verCode').value) || 1);
-      if (vName !== vName0) log('Xcode kit: the App Store only accepts a version like 1.2 or 1.2.3 (numbers and dots), so \"' + vName0 + '\" was replaced by 1.0 in project.yml. Use a numeric Version name.', 'w');
-      const restricted = o === '1' || o === '7' || o === '0' || o === '6';
-      const orients = o === '1' || o === '7' ? ['UIInterfaceOrientationPortrait'] : o === '0' || o === '6' ? ['UIInterfaceOrientationLandscapeLeft', 'UIInterfaceOrientationLandscapeRight'] : ['UIInterfaceOrientationPortrait', 'UIInterfaceOrientationPortraitUpsideDown', 'UIInterfaceOrientationLandscapeLeft', 'UIInterfaceOrientationLandscapeRight'];
-      const q = v => JSON.stringify(v); // JSON strings are valid YAML
+      if (vName !== vName0) log('Xcode kit: the App Store only accepts a version like 1.2 or 1.2.3 (numbers and dots), so \"' + vName0 + '\" was replaced by 1.0. Use a numeric Version name.', 'w');
       const hw = hwFlags(out);
       if (/^com\.example(\.|$)/i.test(bundleId)) log('Xcode kit: the Bundle ID "' + bundleId + '" is only for testing. App Store Connect will not accept com.example.*, so set your own Package ID in App details (like com.yourname.app) before you use the TestFlight route.', 'w');
-      if (hw.camera || hw.mic || hw.geo) log('Xcode kit: added the iPhone permission texts for ' + [hw.camera && 'camera', hw.mic && 'microphone', hw.geo && 'location'].filter(Boolean).join(', ') + ' (project.yml). Edit the wording to say why your app needs it: Apple reviews it.', 'ok');
-      const yml = ['name: WebApp', 'options:', '  deploymentTarget:', '    iOS: "15.0"', 'targets:', '  WebApp:', '    type: application', '    platform: iOS',
-        '    sources:', '      - path: WebApp.swift', '      - path: Assets.xcassets', '      - path: PrivacyInfo.xcprivacy', '      - path: www', '        type: folder', '        buildPhase: resources',
-        '    info:', '      path: Info.plist', '      properties:', '        CFBundleDisplayName: ' + q(appName), '        ITSAppUsesNonExemptEncryption: false', '        UILaunchScreen: {}',
-        ...(hw.camera ? ['        NSCameraUsageDescription: ' + q(appName + ' uses the camera when you ask it to.')] : []),
-        ...(hw.mic ? ['        NSMicrophoneUsageDescription: ' + q(appName + ' uses the microphone when you ask it to.')] : []),
-        ...(hw.geo ? ['        NSLocationWhenInUseUsageDescription: ' + q(appName + ' uses your location while you use the app.')] : []),
-        '        UISupportedInterfaceOrientations: ' + q(orients), '        UISupportedInterfaceOrientations~ipad: ' + q(orients),
-        ...(restricted ? ['        UIRequiresFullScreen: true'] : []),
-        '    settings:', '      base:', '        PRODUCT_BUNDLE_IDENTIFIER: ' + q(bundleId), '        PRODUCT_NAME: ' + q(prodName), '        MARKETING_VERSION: ' + q(vName), '        CURRENT_PROJECT_VERSION: ' + q(vCode),
-        '        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon', '        TARGETED_DEVICE_FAMILY: "1,2"', '        SWIFT_VERSION: "5.0"', '        CODE_SIGN_STYLE: Automatic', '        GENERATE_INFOPLIST_FILE: NO', ''].join('\n');
+      if (hw.camera || hw.mic || hw.geo) log('Xcode kit: added the iPhone permission texts for ' + [hw.camera && 'camera', hw.mic && 'microphone', hw.geo && 'location'].filter(Boolean).join(', ') + ' (Info.plist). Edit the wording to say why your app needs it: Apple reviews it.', 'ok');
       const wf = String.raw`name: iOS build and upload to TestFlight
 on:
   workflow_dispatch:
@@ -1914,10 +1818,6 @@ jobs:
           for v in ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8 TEAM_ID; do
             if [ -z "$(printenv $v)" ]; then echo "::error::Missing secret for $v. See README-TESTFLIGHT.txt."; exit 1; fi
           done
-      - name: Make the Xcode project
-        run: |
-          brew install xcodegen
-          xcodegen generate --spec project.yml
       - name: Save the App Store Connect key
         run: |
           mkdir -p "$RUNNER_TEMP/keys"
@@ -1942,21 +1842,19 @@ jobs:
       const rd = ['TestFlight / App Store without owning a Mac', '', 'This kit builds on a free GitHub cloud Mac and uploads to App Store Connect for you. Needs the paid Apple Developer Program.', '',
         '1. App Store Connect > Apps > + > New App. Use Bundle ID ' + bundleId + ' (register it first under Certificates, IDs & Profiles > Identifiers if it is not in the list).',
         '2. App Store Connect > Users and Access > Integrations > App Store Connect API > create a key with access "Admin" (needed so the build can create signing files). Download the .p8 file once. Note the Key ID and Issuer ID.',
-        '3. Make a private GitHub repository and upload everything in this kit (keep the .github folder and project.yml).',
+        '3. Make a private GitHub repository and upload everything in this kit (keep the .github folder).',
         '4. Repository > Settings > Secrets and variables > Actions > New secret. Add 4: ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8 (paste the whole text of the .p8 file), APPLE_TEAM_ID (10 characters, in developer.apple.com > Membership).',
         '5. Actions tab > "iOS build and upload to TestFlight" > Run workflow. After about 10 minutes the build appears in App Store Connect > TestFlight (Apple processing can take a few more).',
         '6. In App Store Connect add screenshots, description, privacy policy URL and the App Privacy answers, pick the build, then Submit for Review.', '',
-        'Every upload needs a new build number: raise Version code in Universal App Builder and download the kit again.', 'Export compliance is already set to "no non-exempt encryption" (ITSAppUsesNonExemptEncryption). Change it in project.yml if your app uses its own encryption.',
+        'Every upload needs a new build number: raise Version code in Universal App Builder and download the kit again.', 'Export compliance is already set to "no non-exempt encryption" (ITSAppUsesNonExemptEncryption). Change it in Info.plist if your app uses its own encryption.',
         'Not tested on a real Apple account by this tool: if the run fails, the red step in the Actions log names the problem (often a missing app record, a wrong team ID or a key without Admin access).'].join('\n');
-      const pm = '<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n<plist version="1.0">\n<dict>\n\t<key>NSPrivacyTracking</key>\n\t<false/>\n\t<key>NSPrivacyTrackingDomains</key>\n\t<array/>\n\t<key>NSPrivacyCollectedDataTypes</key>\n\t<array/>\n\t<key>NSPrivacyAccessedAPITypes</key>\n\t<array/>\n</dict>\n</plist>\n';
-      entries.push({ name: 'PrivacyInfo.xcprivacy', data: enc(pm) }, { name: 'project.yml', data: enc(yml) }, { name: '.github/workflows/ios-testflight.yml', data: enc(wf) }, { name: 'README-TESTFLIGHT.txt', data: enc(rd) },
-        { name: 'Assets.xcassets/Contents.json', data: enc('{"info":{"author":"xcode","version":1}}') },
-        { name: 'Assets.xcassets/AppIcon.appiconset/Contents.json', data: enc('{"images":[{"filename":"AppIcon-1024.png","idiom":"universal","platform":"ios","size":"1024x1024"}],"info":{"author":"xcode","version":1}}') },
+      entries.push(...XcodeProject.files({ name: appName, id: bundleId, version: vName, code: vCode, background: $('bgColor').value, fullscreen: $('fullscreen').checked, orientation: o === '1' || o === '7' ? 'portrait' : o === '0' || o === '6' ? 'landscape' : 'any', camera: hw.camera, mic: hw.mic, geo: hw.geo }),
+        { name: '.github/workflows/ios-testflight.yml', data: enc(wf) }, { name: 'README-TESTFLIGHT.txt', data: enc(rd) }, { name: 'README-Xcode.txt', data: enc(XcodeProject.steps(appName).join('\n')) },
         { name: 'Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png', data: icon, store: true });
     }
     const zip = await ApkCore.makeZip(entries);
     saveBytes(zip, fileSlug() + '-xcode-kit.zip', 'application/zip'); zipNext('xcode');
-    log('Xcode kit ready (' + fmt(zip.length) + '). No Mac? Open README-TESTFLIGHT.txt inside: a GitHub cloud build uploads to TestFlight. With a Mac, see README-Xcode.txt.', 'ok');
+    log('Xcode kit ready (' + fmt(zip.length) + '). No Mac? Open README-TESTFLIGHT.txt inside: a GitHub cloud build uploads to TestFlight. With a Mac, open WebApp.xcodeproj, choose your team and press Run.', 'ok');
   } catch (e) { log(e instanceof RangeError ? 'Not enough memory to build. Try fewer or smaller files.' : (e.message || String(e)), 'e'); }
   finally { b.disabled = false; }
 };
@@ -2882,7 +2780,7 @@ class H(SimpleHTTPRequestHandler):
         t = TYPES.get(os.path.splitext(path)[1].lower()) or SimpleHTTPRequestHandler.guess_type(self, path)
         return t + '; charset=utf-8' if t.startswith('text/') or t in ('application/json', 'application/manifest+json') else t
     def end_headers(self):
-        self.send_header('Accept-Ranges', 'bytes'); SimpleHTTPRequestHandler.end_headers(self)
+        self.send_header('Accept-Ranges', 'bytes'); self.send_header('Cache-Control', 'no-cache'); SimpleHTTPRequestHandler.end_headers(self)
     def send_head(self):
         self._left = None
         h = (self.headers.get('Host') or '').lower()
@@ -2958,7 +2856,7 @@ function desktopEntries(kind, o) { // o: { appName, id, ver, entry, files:[{path
   } else {
     const root = slug + '/', dn = name.replace(/\n/g, ' ');
     const desktop = ['#!/bin/bash', 'cd "$(dirname "$0")" || exit 1', 'DEST="$HOME/.local/opt/' + o.id + '"', 'mkdir -p "$DEST" "$HOME/.local/share/applications"', 'rm -rf "$DEST/app"', 'cp -R app run.sh icon.png "$DEST/"', 'chmod +x "$DEST/run.sh"',
-      'printf \'[Desktop Entry]\\nType=Application\\nName=%s\\nComment=%s\\nExec="%s"\\nIcon=%s\\nStartupWMClass=%s\\nStartupNotify=true\\nTerminal=false\\nCategories=Development;Utility;\\n\' ' + sq(dn) + ' ' + sq(dn) + ' "$DEST/run.sh" "$DEST/icon.png" ' + sq(o.id) + ' > "$HOME/.local/share/applications/' + o.id + '.desktop"',
+      'printf \'[Desktop Entry]\\nType=Application\\nName=%s\\nComment=%s\\nExec="%s"\\nIcon=%s\\nStartupWMClass=%s\\nStartupNotify=true\\nTerminal=false\\nCategories=Utility;\\n\' ' + sq(dn) + ' ' + sq(dn) + ' "$DEST/run.sh" "$DEST/icon.png" ' + sq(o.id) + ' > "$HOME/.local/share/applications/' + o.id + '.desktop"',
       'chmod +x "$HOME/.local/share/applications/' + o.id + '.desktop"',
       'command -v gio >/dev/null 2>&1 && gio set "$HOME/.local/share/applications/' + o.id + '.desktop" metadata::trusted true 2>/dev/null || true',
       'command -v update-desktop-database >/dev/null 2>&1 && update-desktop-database "$HOME/.local/share/applications" 2>/dev/null', 'echo "Installed. Look for ' + dn.replace(/["\\]/g, '') + ' in your application menu."', ''].join('\n');
@@ -5867,7 +5765,7 @@ function loadCachedCompiler() { // the remembered compiler is several MB of code
   if (!tsLoading) tsLoading = cget().then(async v => { if (v && v.code && !window.ts) { if (!(await isOfficialTs(v.code))) { $('langStat').className = 'hint'; $('langStat').textContent = 'The remembered compiler is not the official file, so it was not run. Download the official one, or load your file again.'; return; } return useCompiler(v.code, true); } }).catch(() => {}).then(() => { tsLoading = null; updateReady(); });
   return tsLoading;
 }
-requestAnimationFrame(() => setTimeout(restoreFiles, 30)); // after the first paint, so the page opens at once
+if (document.hidden) setTimeout(restoreFiles, 30); else { let begun = false; const begin = () => { if (!begun) { begun = true; restoreFiles(); } }; requestAnimationFrame(() => setTimeout(begin, 30)); setTimeout(begin, 1000); } // after the first paint, so the page opens at once; a hidden page never paints
 $('pkg').addEventListener('blur', () => {
   if (validate()) return;
   const why = new Set(), raw = $('pkg').value.trim();

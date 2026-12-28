@@ -18,12 +18,13 @@ export function loadEngines() {
   const head = at(/^function injectHead\(/);
   const code = [
     read('src/platforms/android/apk-core.js'), read('src/platforms/android/dex-payload.js'),
-    read('src/platforms/macos/host-payload.js'), read('src/platforms/macos/native-bundle.js'),
+    read('src/platforms/macos/host-payload.js'), read('src/platforms/macos/native-bundle.js'), read('src/platforms/ios/xcode-project.js'),
+    slice(/^function detectHardware\(/, /^window\.H2A_detectHardware/),
     lines.slice(head, head + 8).join('\n'),
     slice(/^const EXE_B64\s*=/, /^function exeReadme\(/),
     slice(/^function icnsFromPng\(/, /^async function desktopBuildAndSave\(/),
     slice(/^function msixVersion\(/, /^\$\('msixBtn'\)\.onclick/),
-    'this.engine = { ApkCore, DEX_B64, EXE_B64, EXE_MANIFEST, MacNative, buildExe, parseExe, exeVersionNums, exeVersionInfo, exeAddResources, exeAddPageIcon, peChecksum, exeSetChecksum, exeFileFix, exePathProblems, icnsFromPng, tarBytes, gzipBytes, debPackage, desktopEntries, macAlias, dsStoreFile, makeDmg, verifyDmg, msixVersion, msixIdentity, msixPackage };',
+    'this.engine = { ApkCore, DEX_B64, EXE_B64, EXE_MANIFEST, MacNative, XcodeProject, detectHardware, buildExe, parseExe, exeVersionNums, exeVersionInfo, exeAddResources, exeAddPageIcon, peChecksum, exeSetChecksum, exeFileFix, exePathProblems, icnsFromPng, tarBytes, gzipBytes, debPackage, desktopEntries, macAlias, dsStoreFile, makeDmg, verifyDmg, msixVersion, msixIdentity, msixPackage };',
   ].join('\n');
   const te = new TextEncoder();
   const sandbox = vm.createContext({

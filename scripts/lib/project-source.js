@@ -42,12 +42,43 @@ export function findPages(dir) {
   return { root: dir };
 }
 
+// Folders and files that belong to the making of an app, not to its pages.
+const SUPPORT_DIR = /^(android|ios|macos|windows|linux|platforms?|desktop|electron|src-tauri|tests?|__tests__|specs?|e2e|cypress|docs?|coverage|screenshots|mcp-server)$/i;
+const SUPPORT_FILE = /^(package(-lock)?\.json|npm-shrinkwrap\.json|yarn\.lock|pnpm-lock\.yaml|(readme|changelog|contributing|security|code_of_conduct)(\.\w+)?|[jt]sconfig(\.\w+)*\.json|(vite|webpack|rollup|jest|vitest|playwright|eslint|tailwind|postcss|babel)\.config\.\w+|dockerfile|makefile|.*\.(sh|ps1|cmd|bat|md))$/i;
+
+/**
+ * Leaves out support folders and files, but only when no page, script, style or data file mentions them.
+ * keep: names to pack anyway, or ["all"].
+ */
+export function withoutSupport(files, keep = []) {
+  const wanted = new Set(keep.map((k) => String(k).trim().replace(/^\.?\/|\/$/g, '').toLowerCase())); if (wanted.has('all')) return { files, left: [] };
+  const top = (p) => p.split('/')[0]; const support = (p) => !wanted.has(top(p).toLowerCase()) && (p.includes('/') ? SUPPORT_DIR : SUPPORT_FILE).test(top(p));
+  const maybe = new Set(files.filter((f) => support(f.path)).map((f) => top(f.path))); if (!maybe.size) return { files, left: [] };
+  const read = (f) => (/\.(html?|m?js|css|json|webmanifest|svg|xml|txt)$/i.test(f.path) ? new TextDecoder().decode(f.data) : '');
+  const words = (t) => t.match(/[\p{L}\p{N}_@%~-][\p{L}\p{N}_@%~.-]*\.[a-z0-9]{1,11}/giu) || []; // anything that looks like a file name
+  const byName = new Map(); for (const f of files) { const n = words(f.path.split('/').pop().toLowerCase()).pop(); if (n) byName.set(n, [...(byName.get(n) || []), f]); }
+  const used = (text, n) => { const x = n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); const from = '["\'`(=,]\\s*(?:\\.?/|(?:\\.\\./)+)?'; return new RegExp(files.some((f) => f.path === n) ? `${from}${x}(?![\\w-])` : `${from}${x}(?:/|["'\`])|/${x}/?["'\`]\\s*\\+`).test(text); };
+  // Follow the pages: only a file they reach can ask for a support folder, not a build script that happens to lie next to them.
+  const seen = new Set(); let look = files.filter((f) => /\.html?$/i.test(f.path) && !maybe.has(top(f.path)));
+  while (look.length && maybe.size) {
+    const next = new Set();
+    for (const f of look) {
+      if (seen.has(f)) continue; seen.add(f); if (!f.path.includes('/') && SUPPORT_FILE.test(f.path)) continue; // package.json names every folder
+      const text = read(f); if (!text) continue;
+      for (const n of [...maybe]) if (used(text, n)) maybe.delete(n);
+      for (const w of new Set(words(text.toLowerCase()))) for (const g of byName.get(w) || []) if (!seen.has(g)) next.add(g);
+    }
+    look = [...next].filter((f) => !maybe.has(top(f.path)));
+  }
+  return { files: files.filter((f) => !maybe.has(top(f.path))), left: [...maybe].map((n) => (files.some((f) => f.path === n) ? n : `${n}/`)) };
+}
+
 /**
  * Reads the web files as { dir, root, single, files, note, needsBuild, choose }. dir is what was asked for and holds uab.json;
  * root is where the pages are. Hidden files (.env, .git …), keys, node_modules, finished packages and links that leave the
- * folder are never packed.
+ * folder are never packed; tests, documents and native projects only when a page uses them.
  */
-export function readProject(input, skipDir = null) {
+export function readProject(input, skipDir = null, { keep } = {}) {
   const full = path.resolve(input);
   if (!fs.existsSync(full)) throw new Error(`${input} does not exist.`);
   if (fs.statSync(full).isFile()) return { dir: path.dirname(full), root: path.dirname(full), single: true, files: [{ path: 'index.html', data: new Uint8Array(fs.readFileSync(full)) }] };
@@ -62,7 +93,11 @@ export function readProject(input, skipDir = null) {
     }
   };
   walk(root, '');
-  return { ...found, dir, root, single: false, files };
+  if (root !== dir) return { ...found, dir, root, single: false, files };
+  let saved = keep; if (!saved) { try { saved = JSON.parse(fs.readFileSync(path.join(dir, 'uab.json'), 'utf8')).keep; } catch { /* no settings, or reported when they are needed */ } }
+  const { files: web, left } = withoutSupport(files, Array.isArray(saved) ? saved : String(saved || '').split(','));
+  const note = left.length ? `Left out, because no page uses them: ${left.slice(0, 8).join(', ')}${left.length > 8 ? ` and ${left.length - 8} more` : ''}. To pack them, use --keep with their names, or --keep all.` : found.note;
+  return { ...found, ...(note ? { note } : {}), dir, root, single: false, files: web };
 }
 
 /** Where packages go when nobody says: dist, or apps when dist already holds something of the project's own. */

@@ -5,6 +5,7 @@ import os from 'node:os';
 import vm from 'node:vm';
 import { createStaticServer } from '../../serve.js';
 import { formatBytes } from '../../../src/utils/bytes.js';
+import { projectIcon } from '../project-details.js';
 import { readProject } from '../project-source.js';
 import { ROOT } from '../engines.js';
 import { BrowserDriver, MacDriver, findBrowser, findMacApp } from './drivers.js';
@@ -27,23 +28,31 @@ export function js(code, wrap) {
 export function appTools(files, { saveDir } = {}) {
   let d = null; let web = null; let seen = { dialogs: [], saved: [], failed: [], links: [] }; let pending = 0; let started = 0; let ended = 'The app is not open. Call app_open first.';
 
-  const page = async (body, ms) => { if (!d?.alive) throw new Error(ended); const s = await d.eval(`const A=window.__uab;${body}`, ms); return s === undefined || s === null || s === '' ? null : JSON.parse(s); };
+  const STUCK = 'The page is stuck: its JavaScript never finishes. Close the app with app_close and open it again; saved projects are kept.';
+  const answers = (ms) => d.eval('return "1"', ms).then(() => true, () => false);
+  /** After a timeout: a page that still answers was only slow. One that does not is stopped if possible, so later calls do not wait for nothing. */
+  async function unstick() { if (!d?.alive || await answers(2000)) return false; await d.halt(); d.stuck = !(await answers(2000)); return true; }
+  async function ready() { if (!d?.alive) throw new Error(ended); if (d.stuck) { d.stuck = !(await answers(1000)); if (d.stuck) throw new Error(STUCK); } }
+  const page = async (body, ms) => {
+    await ready(); let s;
+    try { s = await d.eval(`const A=window.__uab;${body}`, ms); } catch (e) { if (e.late && await unstick()) throw new Error(d.stuck ? STUCK : 'That kept the page busy for too long, so it was stopped.'); throw e.late ? new Error(e.message.replace(/^\S+ took/, 'The page took')) : e; } return s === undefined || s === null || s === '' ? null : JSON.parse(s);
+  };
   const q = JSON.stringify;
   const ask = (expr, ms) => page(`return A.out(await (${expr}));`, ms);
 
   /** Runs an action, answers its dialogs, waits for the page to calm down and reports everything that happened. */
-  async function act(expr, { confirm = false, saves = 0, timeout = 60000, calm = 2500 } = {}) {
-    if (!d?.alive) throw new Error(ended);
+  async function act(expr, { confirm = false, saves = 0, timeout = 60000, calm = 2500, limit = Math.max(30000, timeout) } = {}) {
+    await ready();
     seen = { dialogs: [], saved: [], failed: [], links: [] }; pending = 0; started = 0;
     await d.setBusy(true, confirm); let value; let wrong = null; let more = {};
     try {
       await page('A.begin();return "";');
       try {
-        value = await ask(expr, Math.max(30000, timeout)); await page(`await A.settle(${calm});return "";`);
+        value = await ask(expr, limit); await page(`await A.settle(${calm});return "";`);
         const end = Date.now() + timeout; while (d.alive && (pending > 0 || (saves && seen.saved.length + seen.failed.length < saves)) && Date.now() < end) await new Promise((r) => { setTimeout(r, 60); });
         if (saves && seen.saved.length < saves) wrong = new Error(seen.failed[0]?.error || `No file was saved within ${Math.round(timeout / 1000)} seconds.`);
       } catch (e) { wrong = e; }
-      if (d.alive) { more = { ...await page('return A.out(A.end());'), state: await ask('A.state()') }; }
+      if (d.alive && !d.stuck) { more = { ...await page('return A.out(A.end());'), state: await ask('A.state()') }; }
     } finally { if (d.alive) await d.setBusy(false, false); }
     const no = seen.dialogs.filter((x) => !x.accepted);
     const extra = { ...(seen.saved.length ? { saved: seen.saved } : {}), ...(seen.failed.length ? { notSaved: seen.failed } : {}), ...(seen.dialogs.length ? { asked: seen.dialogs.map((x) => `${x.message} → ${x.kind === 'alert' ? 'OK' : x.accepted ? 'yes' : 'no'}`) } : {}), ...(no.length ? { note: 'The app asked a question and got "no". If the person wants this, repeat with confirm.' } : {}), ...more };
@@ -60,7 +69,7 @@ export function appTools(files, { saveDir } = {}) {
   async function open({ window: which = 'auto', hidden = false, private: isPrivate = false, save_to: to } = {}) {
     if (d?.alive) { if (to) await d.setFolder(folderFor(to)); await d.front(); return { already: true, window: d.kind, savesTo: d.folder, state: await ask('A.state()') }; }
     await close();
-    const folder = folderFor(to); const init = `(${pageAgent})()`; const mac = findMacApp(); const browser = findBrowser(); let why = '';
+    const folder = folderFor(to); const init = `(${pageAgent})(${Boolean(hidden)})`; const mac = findMacApp(); const browser = findBrowser(); let why = '';
     if (which === 'mac' && !mac.app) throw new Error(`${mac.why} You can use window "browser" instead.`);
     const useMac = which === 'mac' || (which === 'auto' && mac.app);
     const wire = (x) => {
@@ -83,6 +92,9 @@ export function appTools(files, { saveDir } = {}) {
     return { window: d.kind, hidden, private: isPrivate, savesTo: folder, ...(why ? { note: `Used a browser instead of the Mac app: ${why}` } : {}), data: isPrivate ? 'Starts empty and forgets everything when it closes, including a signing key made here: export the key if an Android app is built.' : d.kind === 'mac app' ? 'Uses the person\'s own saved projects and signing key in the Mac app.' : 'Has its own saved projects and signing key, kept between sessions and apart from the person\'s browser.', state: await ask('A.state()') };
   }
 
+  /** An answer the assistant can still read. */
+  const short = (r) => { const t = q(r.result); return t && t.length > 200000 ? { ...r, result: (typeof r.result === 'string' ? r.result : t).slice(0, 200000), note: `The result was ${t.length} characters and is cut at 200000.` } : r; };
+
   const T = S('A ref from app_snapshot (e12), an element id (appName), a CSS selector, or the exact label', { minLength: 1 });
   const CONFIRM = { type: 'boolean', description: 'Answer "yes" if the app asks to confirm. Default: "no", and the question is reported. Only pass this when the person wants it.' };
   const FORCE = { type: 'boolean', description: 'Use the control even if it is hidden or covered' };
@@ -96,7 +108,7 @@ export function appTools(files, { saveDir } = {}) {
     tool('app_snapshot', 'Read the screen', 'The visible text and every control on screen, each with a ref to use in other tools. Faster and more exact than a screenshot.', obj({ text: { type: 'boolean', description: 'Include the visible text (default true)' } }), READ, async ({ text = true }) => ({ state: await ask('A.state()'), ...(text ? { text: await ask('A.text()') } : {}), ...await ask('A.controls()') })),
     tool('app_screenshot', 'Take a picture', 'A picture of the window, one pixel per page point, so positions work in app_click.', obj({ save_as: S('Also save it as this .png file') }), READ, async ({ save_as: to }) => {
       if (!d?.alive) throw new Error(ended); let f; if (to) { f = files.at(to, { write: true, kind: 'file' }); if (!/\.png$/i.test(f)) throw new Error('save_as must end in .png.'); if (fs.existsSync(f)) throw new Error(`${f} already exists.`); }
-      const s = await d.shot(); if (f) files.put(f, Buffer.from(s.png, 'base64')); return [{ size: `${s.width}x${s.height}`, ...(f ? { saved: f } : {}) }, s];
+      await ready(); const s = await d.shot(); if (f) files.put(f, Buffer.from(s.png, 'base64')); return [{ size: `${s.width}x${s.height}`, ...(f ? { saved: f } : {}) }, s];
     }),
     tool('app_controls', 'Search all controls', 'Finds any of the app\'s several hundred settings and buttons, on every step and inside closed sections and dialogs. Give words from the label or id.', obj({ find: S('Words, for example "splash" or "version"'), view: { type: 'string', enum: VIEWS.slice(0, 6) }, max: { type: 'integer', minimum: 1, maximum: 1000 } }), READ, ({ find = '', view = '', max = 60 }) => ask(`A.controls(${q({ find, view, max, hidden: true })})`)),
     tool('app_go', 'Go to a step', 'Opens a step: files, details, key (signing), build, studio, settings, or all on one page.', obj({ view: { type: 'string', enum: VIEWS } }, ['view']), ADD, ({ view }) => act(`(window.h2aGo(${q(view)}),null)`)),
@@ -114,7 +126,8 @@ export function appTools(files, { saveDir } = {}) {
     tool('app_press', 'Press a key', 'Sends a key or shortcut to the focused control, for example "Escape", "Tab", "Alt+4", "Cmd+K".', obj({ keys: S('Key or combination', { minLength: 1, maxLength: 40 }), times: { type: 'integer', minimum: 1, maximum: 50 }, confirm: CONFIRM }, ['keys']), CHANGE, ({ keys, times = 1, confirm }) => act(`(()=>{for(let i=0;i<${times};i++)A.press(${q(keys)});return null})()`, { confirm })),
     tool('app_wait', 'Wait', 'Waits until some text shows, a CSS selector is visible, or the build finishes.', obj({ text: S('Text to wait for'), selector: S('CSS selector to wait for'), build: { type: 'boolean', description: 'Wait until no build is running' }, timeout_s: { type: 'integer', minimum: 1, maximum: 600 } }), READ, async ({ text, selector, build, timeout_s: s = 30 }) => {
       const t = text ? `A.shows(${q(text)})` : selector ? `A.shown(${q(selector)})` : build ? '!A.state().building' : null; if (!t) throw new Error('Give text, selector or build.');
-      const ok = await ask(`A.until(()=>${t},${s * 1000})`, s * 1000 + 10000); if (!ok) throw new Error(`Still not there after ${s} seconds.`); return { ok: true, state: await ask('A.state()') };
+      if (selector && !await ask(`(()=>{try{document.querySelector(${q(selector)});return true}catch{return false}})()`)) throw new Error(`"${selector}" is not a valid CSS selector.`);
+      const ok = await ask(`A.until(()=>${t},${s * 1000})`, s * 1000 + 10000); if (!ok) { const there = selector && await ask(`Boolean(document.querySelector(${q(selector)}))`); throw new Error(there ? `${selector} is on the page, but was still hidden after ${s} second${s === 1 ? '' : 's'}.` : `Still not there after ${s} second${s === 1 ? '' : 's'}.`); } return { ok: true, state: await ask('A.state()') };
     }),
     tool('app_load', 'Load a project into the app', 'Puts a project folder (or one .html file) into the app and fills in its details from uab.json and icon.png. Starts a fresh saved project unless keep_settings is set, so the previous one stays saved.', obj({ project: S('Project folder or .html file', { minLength: 1 }), keep_settings: { type: 'boolean', description: 'Keep the name, icon and options that are in the app now' }, add: { type: 'boolean', description: 'Add to the files in the app instead of replacing them' } }, ['project']), CHANGE, async ({ project, keep_settings: keep, add }, ctx) => {
       const from = files.at(project, { exists: true }); const r = readProject(from); if (r.needsBuild) throw new Error(r.needsBuild); if (!r.files.length) throw new Error('That folder has no files to load.'); if (!d?.alive) throw new Error(ended);
@@ -123,9 +136,9 @@ export function appTools(files, { saveDir } = {}) {
       await act(`(()=>{window.h2aGo('files');${add ? '' : 'if(H2A_files().length)document.getElementById("clearBtn").click();'}${keep || add ? '' : 'document.getElementById("projNew").click();'}return A.addFiles(${q(r.files.map((f, i) => ({ key: `f${i}`, path: f.path })))})})()`);
       const set = keep || add ? {} : Object.fromEntries([['name', 'appName'], ['id', 'pkg'], ['version', 'verName'], ['code', 'verCode'], ['entry', 'entry'], ['background', 'bgColor']].filter(([a]) => s[a] !== undefined).map(([a, b]) => [b, s[a]]));
       if (Object.keys(set).length) await act(`(()=>{for(const [k,v] of ${q(Object.entries(set))})A.set(k,v,true);window.h2aGo('files');return null})()`);
-      const icon = !keep && !add && [s.icon, 'icon.png', 'icons/icon-512.png'].filter(Boolean).map((n) => r.files.find((f) => f.path === n)).find(Boolean);
+      const icon = !keep && !add && [s.icon, 'icon.png', 'icons/icon-512.png'].filter(Boolean).map((n) => r.files.find((f) => f.path === n)).find(Boolean) || (!keep && !add && ((f) => f && { data: new Uint8Array(fs.readFileSync(f)) })(projectIcon(r)));
       if (icon) { await send('icon', icon.data); await act('(A.upload("inIcon",[{key:"icon",name:"icon.png",type:"image/png"}],true),window.h2aGo("files"),null)'); }
-      return { loaded: from, files: await ask('A.files()'), icon: icon ? icon.path : 'the app\'s own', state: await ask('A.state()') };
+      return { loaded: from, ...(r.note ? { note: r.note.replace(/ To pack them, .*/, ' To load them too, add them to "keep" with project_settings.') } : {}), files: await ask('A.files()'), icon: icon ? icon.path : 'the app\'s own', state: await ask('A.state()') };
     }),
     tool('app_files', 'Files inside the app', 'Lists the files loaded in the app, reads one, removes some, or saves them all to a folder (for example after the app fixed problems in them).', obj({ read: S('Path of a file to read'), remove: { type: 'array', items: S('Path'), minItems: 1 }, save_to: S('New or empty folder to write all files to') }), CHANGE, async ({ read, remove, save_to: to }) => {
       const get = async (p) => { const n = await ask(`A.fileSize(${q(p)})`, 60000); const l = []; for (let i = 0; i < n || !i; i += PIECE) { l.push(Buffer.from(await ask(`A.filePart(${q(p)},${i},${i + PIECE})`, 60000), 'base64')); if (!n) break; } return Buffer.concat(l); };
@@ -158,10 +171,10 @@ export function appTools(files, { saveDir } = {}) {
       }
       if (out.every((r) => !r.ok)) { const e = new Error(out.map((r) => `${r.target}: ${r.says}`).join('\n')); e.extra = { built: out }; throw e; } return { built: out };
     }),
-    tool('app_evaluate', 'Run JavaScript in the app', 'Runs JavaScript in the builder\'s page and returns the result as JSON: an expression, or statements with return. For anything the other tools do not cover. Private signing keys are blanked out of answers.', obj({ code: S('JavaScript; await works', { minLength: 1 }), confirm: CONFIRM, timeout_s: { type: 'integer', minimum: 1, maximum: 600 } }, ['code']), { ...CHANGE, openWorldHint: true }, ({ code, confirm, timeout_s: s = 30 }) => { const body = js(code, 'v'); return act(`(async()=>{${body}})()`, { confirm, timeout: s * 1000 }); }),
+    tool('app_evaluate', 'Run JavaScript in the app', 'Runs JavaScript in the builder\'s page and returns the result as JSON: an expression, or statements with return. For anything the other tools do not cover. Private signing keys are blanked out of answers.', obj({ code: S('JavaScript; await works', { minLength: 1 }), confirm: CONFIRM, timeout_s: { type: 'integer', minimum: 1, maximum: 600 } }, ['code']), { ...CHANGE, openWorldHint: true }, ({ code, confirm, timeout_s: s = 30 }) => { const body = js(code, 'v'); return act(`(async()=>{${body}})()`, { confirm, timeout: s * 1000, limit: s * 1000 }).then(short); }),
     tool('app_window', 'Size, front, reload', 'Changes the window size, brings it to the front, or reloads the app (saved projects stay; loaded files stay only if "Remember my files" is on).', obj({ width: { type: 'integer', minimum: 320, maximum: 7680 }, height: { type: 'integer', minimum: 240, maximum: 4320 }, front: { type: 'boolean' }, reload: { type: 'boolean' } }), ADD, async ({ width, height, front, reload }) => {
       if (!d?.alive) throw new Error(ended); if (Boolean(width) !== Boolean(height)) throw new Error('Give both width and height.'); if (!width && !front && !reload) throw new Error('Give a size, front or reload.');
-      if (width) await d.resize(width, height); if (front) await d.front();
+      await ready(); if (width) await d.resize(width, height); if (front) await d.front();
       if (reload) { await d.setBusy(true, true); try { await d.reload(); } finally { if (d?.alive) await d.setBusy(false, false); } await page('await A.until(A.ready,20000);await A.settle();return "";', 30000); }
       await page('await A.settle(800);return "";'); const [w, h] = await ask('[innerWidth,innerHeight]'); return { size: `${w}x${h}`, ...(width && (w !== width || h !== height) ? { note: 'As close as this screen allows. A hidden window can have any size.' } : {}), state: await ask('A.state()') };
     }),

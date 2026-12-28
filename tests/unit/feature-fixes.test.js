@@ -5,6 +5,8 @@ import {
   mapManifestOrientation,
   resolveEntryPath,
   buildServiceWorker,
+  contentStamp,
+  relativePaths,
   injectPwaTags,
   exportWebPwa,
 } from '../../src/platforms/web/web-exporter.js';
@@ -51,7 +53,7 @@ test('resolveEntryPath falls back safely and sw.js caches explicit ENTRY_URL for
   assert.equal(resolveEntryPath(files, 'missing.html'), 'home.html');
   const sw = buildServiceWorker(['style.css', 'home.html'], '1.0.0', 'home.html');
   assert.ok(sw.includes('const ENTRY_URL = "./home.html"'));
-  assert.ok(sw.includes("event.request.mode === 'navigate'"));
+  assert.ok(sw.includes("request.mode === 'navigate'"));
 });
 
 test('injectPwaTags sanitizes invalid themeColor strings against attribute injection', () => {
@@ -171,4 +173,23 @@ test('loadFilesIntoLegacyApp passes {path, size, get()} descriptors preserving n
     if (prevAdd === undefined) delete globalThis.H2A_addFiles;
     else globalThis.H2A_addFiles = prevAdd;
   }
+});
+
+const page = (path, text) => ({ path, data: new TextEncoder().encode(text) });
+test('the offline copy is renewed when any file changes, and holds every file', async () => {
+  const sw = async (js) => new TextDecoder().decode((await exportWebPwa({ name: 'T', appId: 'a.b.c', versionName: '1.0.0', entry: 'index.html', files: [page('index.html', '<title>T</title>'), page('news.js', js), page('a#b.js', '1')] }, {}, { minify: false })).entries.find((e) => e.path === 'sw.js').data);
+  const [one, two, same] = await Promise.all([sw('1'), sw('2'), sw('1')]); const name = (t) => /CACHE_NAME = PREFIX \+ (".*?")/.exec(t)[1];
+  assert.notEqual(name(one), name(two)); assert.equal(name(one), name(same)); assert.ok(one.includes('"./news.js"')); assert.ok(one.includes('"./a%23b.js"'));
+  assert.notEqual(contentStamp([page('a', 'b')]), contentStamp([page('b', 'a')])); assert.doesNotThrow(() => new Function(one));
+});
+
+test('paths that start with "/" work in a subfolder, or the root is asked for', () => {
+  const run = (...files) => { const r = relativePaths(files.map(([p, t]) => page(p, t))); return [r.needsRoot, new TextDecoder().decode(r.files[0].data)]; };
+  assert.deepEqual(run(['sub/a.html', '<!-- <a href="/x.css"> --><a title="a > b" href="/x.css"><a href="//cdn/x.css"><a href="/none"><img srcset="/x.css 1x, /x.css 2x"><style>p{background:url(/x.css)}</style>'], ['x.css', '']),
+    [false, '<!-- <a href="/x.css"> --><a title="a > b" href="../x.css"><a href="//cdn/x.css"><a href="/none"><img srcset="../x.css 1x, ../x.css 2x"><style>p{background:url(../x.css)}</style>']);
+  assert.deepEqual(run(['a/index.html', '<base href="/"><a href="/x.css">'], ['x.css', '']), [false, '<base href="../"><a href="./x.css">']);
+  assert.deepEqual(run(['index.html', '<script src="/x.js"></script>'], ['x.js', 'history.pushState({}, "", "/a")']), [true, '<script src="/x.js"></script>']);
+  assert.equal(run(['index.html', '<script src="/x.js"></script>'], ['x.js', 'fetch("/d.json")'], ['d.json', ''])[0], true);
+  assert.equal(run(['index.html', '<p>'], ['x.js', 'jsx("img",{src:"/logo.svg"})'], ['logo.svg', ''])[0], true);
+  assert.equal(run(['index.html', '<p>'], ['x.js', 'const sample = "/d.json"'], ['d.json', ''])[0], false);
 });

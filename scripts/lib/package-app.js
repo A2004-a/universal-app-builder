@@ -8,7 +8,6 @@ import path from 'node:path';
 import { formatBytes } from '../../src/utils/bytes.js';
 import { createZip, listZipEntries } from '../../src/utils/zip-utils.js';
 import { exportWebPwa } from '../../src/platforms/web/web-exporter.js';
-import { generateIosCapacitorConfig } from '../../src/platforms/ios/adapter.js';
 import { ROOT, loadEngines, plainName } from './engines.js';
 import { makeIcons } from './icons.js';
 
@@ -52,10 +51,14 @@ export async function packageApp(app, wanted, { key = null } = {}) {
     files.push({ path: 'index.html', data: te.encode(`<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=${to}"><title></title>`) });
   }
 
+  // Ask only for what the code really uses; the person still decides when the app needs it.
+  const uses = e.detectHardware(files);
+  const permissions = ['android.permission.INTERNET', ...(uses.cam ? ['android.permission.CAMERA'] : []), ...(uses.mic ? ['android.permission.RECORD_AUDIO', 'android.permission.MODIFY_AUDIO_SETTINGS'] : []), ...(uses.geo ? ['android.permission.ACCESS_FINE_LOCATION', 'android.permission.ACCESS_COARSE_LOCATION'] : []), ...(uses.vib ? ['android.permission.VIBRATE'] : [])];
+
   if (has('android:apk', 'android:aab')) {
     if (!key) throw new Error('Android builds need a signing key.');
     const bg = app.background || '#ffffff';
-    const opts = { packageName: app.id, appName: name, versionCode: app.code, versionName: app.version, permissions: app.permissions || ['android.permission.INTERNET'], cleartext: Boolean(app.http), fullscreen: Boolean(app.fullscreen), screenOrientation: -1,
+    const opts = { packageName: app.id, appName: name, versionCode: app.code, versionName: app.version, permissions: app.permissions || permissions, cleartext: Boolean(app.http), fullscreen: Boolean(app.fullscreen), screenOrientation: -1,
       bars: { status: bg, nav: bg, bg }, dex: own(Buffer.from(e.DEX_B64, 'base64')), iconPng: icons.flat[512], iconLayer: icons.androidLayer, files };
     const good = (v) => v === true || Boolean(v?.ok || v?.valid);
     if (has('android:apk')) { const b = await e.ApkCore.buildApk(opts, key); save(`${base}.apk`, 'android', 'APK', b, good(await e.ApkCore.verifyApk(b, key)), 'signature v2 checked'); }
@@ -124,18 +127,17 @@ export async function packageApp(app, wanted, { key = null } = {}) {
     const mine = app.web?.files || files; const extra = [192, 512].filter((n) => !mine.some((f) => f.path === `icons/icon-${n}.png`)).map((n) => ({ path: `icons/icon-${n}.png`, data: icons.flat[n] }));
     const r = await exportWebPwa({ name, appId: app.id, versionName: app.version, versionCode: app.code, entry: app.entry, files: [...mine, ...extra] },
       { themeColor: app.background || '#1c5fd0', backgroundColor: app.background || '#ffffff', orientation: '-1', icons: [icon(192), icon(512)] }, { minify: false });
-    save(`${base}-pwa.zip`, 'web', 'PWA (.zip)', r.zipBytes, r.verify().valid, 'installable, works offline once hosted on HTTPS');
+    save(`${base}-pwa.zip`, 'web', 'PWA (.zip)', r.zipBytes, r.verify().valid, `installable, works offline once hosted on HTTPS${r.needsRoot ? '; put it at the root of a web address, not in a subfolder' : ''}`);
   }
 
   if (has('ios:kit')) {
-    const dir = 'ios/App/App/Assets.xcassets/AppIcon.appiconset'; const sizes = [['60x60', 'iphone', 120, '2x'], ['60x60', 'iphone', 180, '3x'], ['76x76', 'ipad', 152, '2x'], ['83.5x83.5', 'ipad', 167, '2x'], ['1024x1024', 'ios-marketing', 1024, '1x']];
     const www = files.map((f) => { if (f.path !== 'index.html') return f; const t = new TextDecoder().decode(f.data); return /apple-touch-icon\.png/.test(t) || !/<\/head>/i.test(t) ? f : { path: f.path, data: te.encode(t.replace(/<\/head>/i, '  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">\n</head>')) }; });
-    const zip = await createZip([{ path: 'capacitor.config.json', data: te.encode(JSON.stringify(generateIosCapacitorConfig({ name, appId: app.id }, { backgroundColor: app.background || '#ffffff' }), null, 2)) },
-      { path: 'READ ME FIRST.txt', data: te.encode([`${name} for iPhone and iPad`, '', 'An .ipa can only be made on a Mac with Xcode and an Apple Developer account:', '1. npm init -y && npm install @capacitor/core @capacitor/cli @capacitor/ios', '2. npx cap add ios', `3. Copy ${dir}/ from this kit over the one in the new project.`, '4. npx cap sync ios && npx cap open ios', '5. In Xcode choose your team under Signing & Capabilities, then Run or Archive.', '', 'Without Xcode: put www/ on any HTTPS site, open it in Safari, then Share > Add to Home Screen.', ''].join('\n')) },
-      { path: `${dir}/Contents.json`, data: te.encode(JSON.stringify({ images: sizes.map(([size, idiom, px, scale]) => ({ size, idiom, filename: `icon-${px}.png`, scale })), info: { version: 1, author: 'universal-app-builder' } }, null, 2)) },
-      ...sizes.map(([, , px]) => ({ path: `${dir}/icon-${px}.png`, data: icons.flat[px] })), { path: 'www/apple-touch-icon.png', data: icons.flat[180] },
+    const { XcodeProject: X } = e;
+    const zip = await createZip([...X.files({ name, id: app.id, version: app.version, code: app.code, background: app.background, fullscreen: app.fullscreen, camera: uses.cam, mic: uses.mic, geo: uses.geo }).map((f) => ({ path: f.name, data: f.data })),
+      { path: 'READ ME FIRST.txt', data: te.encode([...X.steps(name), '', 'Without Xcode: use the web version (the -pwa.zip file), open it in Safari, then Share > Add to Home Screen.'].join('\n')) },
+      { path: 'Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png', data: icons.flat[1024] }, { path: 'www/apple-touch-icon.png', data: icons.flat[180] },
       ...www.filter((f) => f.path !== 'apple-touch-icon.png').map((f) => ({ path: `www/${f.path}`, data: f.data }))], { compress: true });
-    save(`${base}-ios-kit.zip`, 'ios', 'Xcode kit (.zip)', zip, names(zip).includes('capacitor.config.json'), 'the .ipa itself needs Xcode and an Apple account');
+    save(`${base}-ios-kit.zip`, 'ios', 'Xcode kit (.zip)', zip, names(zip).includes('WebApp.xcodeproj/project.pbxproj'), 'open WebApp.xcodeproj on a Mac, choose your team, press Run');
   }
   return out;
 }

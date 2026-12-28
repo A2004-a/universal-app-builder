@@ -2,7 +2,7 @@
  * Runs inside the builder's page and gives the MCP server one way to see and use every control, in a browser and in the Mac app.
  * It is sent as text, so it must not use anything from outside this function.
  */
-export function pageAgent() {
+export function pageAgent(unseen) {
   if (window.__uab || window.top !== window) return;
   const A = window.__uab = { busy: false, errors: [], links: [], copied: [] };
   const refs = new Map(); const known = new WeakMap(); let n = 0;
@@ -13,6 +13,13 @@ export function pageAgent() {
   addEventListener('error', (e) => { if (e.message) note(`${e.message} (${(e.filename || '').split('/').pop()}:${e.lineno})`); });
   addEventListener('unhandledrejection', (e) => note(`Unhandled: ${e.reason?.message || e.reason}`));
   const ce = console.error; console.error = (...a) => { note(a.map((x) => x?.message || String(x)).join(' ')); ce.apply(console, a); };
+
+  // A Mac window that is hidden on purpose never paints, and the app rests while it is not seen. The assistant is looking, so act as a window on screen does.
+  if (unseen && document.hidden) {
+    const paint = window.requestAnimationFrame.bind(window); const unpaint = window.cancelAnimationFrame.bind(window); const seen = Object.getOwnPropertyDescriptor(Document.prototype, 'hidden').get.bind(document);
+    window.requestAnimationFrame = (f) => (seen() ? -setTimeout(() => f(performance.now()), 16) : paint(f)); window.cancelAnimationFrame = (i) => (i < 0 ? clearTimeout(-i) : unpaint(i));
+    Object.defineProperty(document, 'hidden', { get: () => false }); Object.defineProperty(document, 'visibilityState', { get: () => 'visible' });
+  }
 
   // While the assistant acts, links are reported instead of opened, and copied text comes back instead of replacing the person's clipboard.
   const open = window.open; window.open = function (u, ...r) { if (A.busy) { A.links.push(String(u)); return null; } return open.call(window, u, ...r); };
@@ -100,7 +107,7 @@ export function pageAgent() {
     const byId = document.getElementById(t.replace(/^#/, '')); if (byId) return byId;
     if (/[#.[\]=>:]/.test(t)) { try { const e = document.querySelector(t); if (e) return e; } catch { /* not a selector */ } }
     const all = [...(modal() || document).querySelectorAll(CONTROLS)]; const same = (x) => x.toLowerCase(); const want = same(squash(t));
-    for (const pool of [all.filter(shown), all]) for (const test of [(l) => l === want, (l) => l.startsWith(want), (l) => l.includes(want)]) {
+    for (const pool of [all.filter(shown), all.filter((e) => !e.closest('dialog:not([open])')), all]) for (const test of [(l) => l === want, (l) => l.startsWith(want), (l) => l.includes(want)]) {
       const hit = pool.filter((e) => test(same(label(e))));
       if (hit.length === 1) return hit[0];
       if (hit.length > 1) throw new Error(`"${t}" matches ${hit.length} controls: ${hit.slice(0, 6).map((e) => `${ref(e)}${e.id ? ` #${e.id}` : ''} "${label(e)}"`).join(', ')}. Use a ref or id.`);
@@ -138,17 +145,19 @@ export function pageAgent() {
       if (!hit) throw new Error(`"${label(e)}" has no choice "${v}". Choices: ${o.slice(0, 40).map((x) => `${x.value} (${squash(x.text, 40)})`).join(', ')}`);
       v = hit.value;
     }
-    e.focus?.({ preventScroll: true }); e.value = v;
-    if (e.type === 'color' && e.value !== v.toLowerCase()) throw new Error('Colours look like #1c5fd0.');
-    if (v && !e.value) throw new Error(`"${label(e)}" does not accept "${squash(v)}".`);
+    e.focus?.({ preventScroll: true }); const before = e.value; e.value = v;
+    if (e.type === 'color' && e.value !== v.toLowerCase()) { e.value = before; throw new Error('Colours look like #1c5fd0.'); }
+    if (v && !e.value) { e.value = before; throw new Error(`"${label(e)}" does not accept "${squash(v)}".`); }
     e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); e.blur?.();
     const r = describe(e); if (e.type !== 'password' && e.value !== v) r.note = 'The app changed the value it was given.';
     return r;
   };
   A.press = (combo) => {
-    const parts = combo.split('+'); const last = parts.pop() || '+'; const mod = parts.map((p) => p.trim().toLowerCase());
-    const name = { esc: 'Escape', escape: 'Escape', enter: 'Enter', return: 'Enter', tab: 'Tab', space: ' ', up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight', delete: 'Delete', backspace: 'Backspace', home: 'Home', end: 'End' };
-    const key = name[last.trim().toLowerCase()] || last; const code = key === ' ' ? 'Space' : /^[a-z]$/i.test(key) ? `Key${key.toUpperCase()}` : /^\d$/.test(key) ? `Digit${key}` : key;
+    const parts = combo.split('+'); const last = parts.pop() || '+'; const mod = parts.map((p) => p.trim().toLowerCase()).filter(Boolean);
+    const odd = mod.find((m) => !['cmd', 'meta', 'command', 'ctrl', 'control', 'alt', 'option', 'shift'].includes(m)); if (odd !== undefined) throw new Error(`"${odd}" is not a modifier key. Use Cmd, Ctrl, Alt or Shift.`);
+    const name = { esc: 'Escape', escape: 'Escape', enter: 'Enter', return: 'Enter', tab: 'Tab', space: ' ', up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight', delete: 'Delete', backspace: 'Backspace', home: 'Home', end: 'End', pageup: 'PageUp', pagedown: 'PageDown', insert: 'Insert' };
+    for (const k of Object.values(name)) name[k.toLowerCase()] = k; for (let i = 1; i <= 12; i++) name[`f${i}`] = `F${i}`;
+    const key = name[last.trim().toLowerCase()] || last; if ([...key].length > 1 && !Object.values(name).includes(key)) throw new Error(`There is no key "${last}". Use one character, or a name such as Enter, Escape, Tab, Space, ArrowDown or F5.`); const code = key === ' ' ? 'Space' : /^[a-z]$/i.test(key) ? `Key${key.toUpperCase()}` : /^\d$/.test(key) ? `Digit${key}` : key;
     const cmd = mod.some((m) => ['cmd', 'meta', 'command'].includes(m)); const ctrl = mod.some((m) => ['ctrl', 'control'].includes(m)); const alt = mod.some((m) => ['alt', 'option'].includes(m)); const shift = mod.includes('shift');
     const at = document.activeElement || document.body; const init = { key, code, bubbles: true, cancelable: true, metaKey: cmd, ctrlKey: ctrl, altKey: alt, shiftKey: shift };
     const go = at.dispatchEvent(new KeyboardEvent('keydown', init)); at.dispatchEvent(new KeyboardEvent('keyup', init));

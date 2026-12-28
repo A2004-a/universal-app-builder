@@ -16,7 +16,7 @@ Every area was checked by running it, not by reading claims. "Fixed" means the f
 | Linux | 5/10 | 6/10 | Added .deb; still needs a Chromium browser on the computer |
 | Windows | 6/10 | 6/10 | The .exe is small and valid, but needs Edge or Chrome; not code-signed |
 | Android | 8/10 | 8/10 | Strongest area: real signed APK and AAB without the SDK |
-| iPhone / iPad | 5/10 | 5/10 | Xcode kit only; Apple requires a Mac, Xcode and an account |
+| iPhone / iPad | 5/10 | 5/10 | Finished Xcode project since 0.1.2; Apple requires a Mac, Xcode and an account |
 | Code health | 4/10 | 4/10 | One 858 KB file holds most of the app |
 
 Scores are a judgement by the auditor, not a measurement.

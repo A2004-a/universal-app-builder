@@ -92,3 +92,28 @@ test('a cancelled build stops and gives no answer', { timeout: 60000 }, async ()
   await new Promise((r) => { setTimeout(r, 400); }); c.raw(JSON.stringify({ jsonrpc: '2.0', method: 'notifications/cancelled', params: { requestId: p.id } }));
   await good('project_build', { project: 't/blank-html', targets: ['web'] }); assert.equal(answered, false); const sums = path.join(W, 'cancelled/SHA256SUMS.txt'); assert.ok(!fs.existsSync(sums) || fs.readFileSync(sums, 'utf8') === '', 'the cancelled build finished');
 });
+
+test('files: Windows line ends, a folder into itself, past the end', async () => {
+  fs.writeFileSync(path.join(W, 'win.txt'), 'a\r\nb\r\nc'); await good('file_edit', { path: 'win.txt', old_text: 'a\nb', new_text: 'x\ny' }); assert.equal(fs.readFileSync(path.join(W, 'win.txt'), 'utf8'), 'x\r\ny\r\nc');
+  await bad('file_read', { path: 'win.txt', from_line: 50 }, /only 3 lines/);
+  await good('file_write', { path: 'mv/a.txt', content: '1' }); await bad('file_move', { from: 'mv', to: 'mv/in/deep' }, /into itself/); assert.deepEqual(fs.readdirSync(path.join(W, 'mv')), ['a.txt']);
+});
+
+test('keep packs folders no page uses, and secrets of today are found', async () => {
+  await good('project_create', { folder: 'kp', name: 'Keep', id: 'com.keep.me' }); await good('file_write', { path: 'kp/docs/x.md', content: 'x' });
+  const key = (...p) => p.join(''); await good('file_write', { path: 'kp/k.js', content: [key('sk-', 'ant-api03-', 'a1'.repeat(30)), key('sk-', 'proj-', 'b2'.repeat(20)), key('github', '_pat_', 'c3'.repeat(30))].map((k) => `use("${k}")`).join('\n') });
+  const r = await good('project_check', { project: 'kp' }); assert.match(r.note, /docs\/.*keep setting/); for (const n of ['Anthropic', 'OpenAI', 'GitHub']) assert.equal(r.security.filter((f) => f.detail.includes(n)).length, 1, n);
+  await good('project_settings', { project: 'kp', set: { keep: ['docs'] } }); assert.equal((await good('project_files', { project: 'kp' })).note, undefined); assert.equal((await good('project_check', { project: 'kp' })).note, undefined);
+  await good('project_settings', { project: 'kp', set: { keep: [] } }); assert.ok((await good('project_build', { project: 'kp', targets: ['web'] })).notes.some((n) => /docs\/.*keep setting/.test(n)));
+  assert.ok(!(await good('project_build', { project: 'kp', targets: ['web'], keep: ['docs'] })).notes.some((n) => /docs\//.test(n)));
+});
+
+test('package_verify finds damage in every format', { timeout: 60000 }, async () => {
+  await good('project_create', { folder: 'dm', name: 'Damage', id: 'com.dam.age' }); const { built } = await good('project_build', { project: 'dm', targets: ['all'] }); assert.equal(built.length, 11); fs.mkdirSync(path.join(W, 'hurt'));
+  for (const { file } of built) {
+    const n = path.basename(file); if (n.endsWith('.dmg')) continue; // opened for real in the packages test
+    const whole = await good('package_verify', { file: `dm/dist/${n}` }); assert.equal(whole.ok, true, `${n}: ${whole.problem}`);
+    const b = fs.readFileSync(file); b[Math.floor(b.length * 0.6)] ^= 255; fs.writeFileSync(path.join(W, 'hurt', n), b); const r = await good('package_verify', { file: `hurt/${n}` }); assert.equal(r.ok, false, `${n} is damaged but passed`); assert.ok(r.problem);
+    fs.writeFileSync(path.join(W, 'hurt', n), fs.readFileSync(file).subarray(0, Math.floor(b.length * 0.7))); assert.equal((await good('package_verify', { file: `hurt/${n}` })).ok, false, `${n} is cut short but passed`);
+  }
+});

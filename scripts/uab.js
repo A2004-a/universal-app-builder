@@ -13,6 +13,7 @@ import { analyzeProject } from '../src/services/validation-service/project-analy
 import { slugify } from '../src/utils/path-safety.js';
 import { ROOT } from './lib/engines.js';
 import { FORMATS, TARGETS, packageApp } from './lib/package-app.js';
+import { projectIcon, projectName } from './lib/project-details.js';
 import { packagesFolder, readProject } from './lib/project-source.js';
 import { defaultKeyFile, signingKey } from './lib/signing-key.js';
 
@@ -20,23 +21,24 @@ const HELP = `Turn a folder of web files into apps.
 
   node scripts/uab.js build <folder or page.html> [options]
 
-  --name <text>         App name (default: the page title or folder name)
+  --name <text>         App name (default: from package.json, the page title or the folder)
   --id <com.you.app>    Package ID (default: com.example.<name>)
   --version <1.0.0>     Version (default: package.json, else 1.0.0)
   --code <number>       Android version code; raise it for every update (default: 1)
   --targets <list>      ${TARGETS.join(', ')} or all (default: all)
                         One format only: ${Object.entries(FORMATS).filter(([, f]) => f.length > 1).map(([p, f]) => `${p}:${f[0]}`).join(', ')}
-  --icon <file.png>     Square PNG, 1024 px is best (default: icon.png in the folder)
+  --icon <file.png>     Square PNG, 1024 px is best (default: found in the folder)
   --entry <page.html>   Start page (default: index.html)
   --size <1100x750>     Desktop window size
   --background <#hex>   Colour shown while the app loads
   --out <folder>        Where the files go (default: ./dist, or ./apps when dist holds other files)
+  --keep <list>         Pack folders or files that no page seems to use, or all
   --key <file.json>     Android signing key (default: one per app in ~/.universal-app-builder/keys)
   --test                On a Mac: open the finished .dmg, check its signature and start the app once
 
 Options can also live in uab.json inside the folder, for example {"name":"My App","id":"com.me.app"}.`;
 
-const FLAGS = ['name', 'id', 'version', 'code', 'targets', 'icon', 'entry', 'size', 'background', 'out', 'key', 'category', 'copyright'];
+const FLAGS = ['name', 'id', 'version', 'code', 'targets', 'icon', 'entry', 'size', 'background', 'out', 'key', 'keep', 'category', 'copyright'];
 
 export function parseArgs(argv) {
   const o = { _: [] };
@@ -56,7 +58,7 @@ const run = promisify(execFile);
 /** Opens the .dmg the way a person would, checks the disk and the signature, and starts the app without a window. */
 export async function testDmg(file) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'uab-test-')); const mnt = path.join(tmp, 'disk'); fs.mkdirSync(mnt);
-  await run('hdiutil', ['verify', '-quiet', file]);
+  await run('hdiutil', ['verify', '-quiet', file]).catch(() => { fs.rmSync(tmp, { recursive: true, force: true }); throw new Error('The disk image is damaged: its checksum is wrong.'); });
   await run('hdiutil', ['attach', '-quiet', '-nobrowse', '-readonly', '-mountpoint', mnt, file]);
   try {
     const app = fs.readdirSync(mnt).find((n) => n.endsWith('.app')); const copy = path.join(tmp, app);
@@ -77,7 +79,7 @@ export async function build(argv, print = console.log) {
   if (!args._[0]) throw new Error('Say which folder or .html file to build.');
   const real = (p) => (fs.existsSync(p) ? fs.realpathSync(p) : p);
   const outDir = args.out ? path.resolve(args.out) : packagesFolder(real(process.cwd()));
-  const project = readProject(args._[0], real(outDir)); const { dir, root, single, files } = project;
+  const project = readProject(args._[0], real(outDir), { keep: args.keep }); const { dir, root, single, files } = project;
   if (!single && real(outDir) === root) throw new Error('--out is the folder with your web pages. Choose another one, so the packages do not end up inside the app.');
   if (project.needsBuild) throw new Error(project.needsBuild);
   if (project.choose) throw new Error(`There is no .html page in the folder itself, but these subfolders have one: ${project.choose.slice(0, 8).join(', ')}. Pass the one you want.`);
@@ -86,8 +88,7 @@ export async function build(argv, print = console.log) {
   const entry = o.entry || (files.some((f) => f.path === 'index.html') ? 'index.html' : files.find((f) => /^[^/]+\.html?$/i.test(f.path))?.path);
   const page = files.find((f) => f.path === entry);
   if (!page) throw new Error(entry ? `The start page ${entry} is not in the folder.` : 'There is no .html page in the folder. If this project has a build step, run it first.');
-  const title = /<title[^>]*>([^<]{1,50})<\/title>/i.exec(new TextDecoder().decode(page.data))?.[1].trim();
-  const name = String(o.name || title || path.basename(single ? args._[0].replace(/\.html?$/i, '') : dir)); const slug = slugify(name);
+  const name = String(o.name || projectName(single ? { single, root: args._[0].replace(/\.html?$/i, '') } : project, new TextDecoder().decode(page.data))); const slug = slugify(name);
   const id = o.id || `com.example.${slug.replace(/[^a-z0-9]/gi, '').toLowerCase().replace(/^\d+/, '') || 'app'}`;
   if (!/^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$/.test(id)) throw new Error(`"${id}" is not a valid package ID. Use letters, digits and dots, like com.yourname.app.`);
   const version = String(o.version || pkg.version || '1.0.0'); if (!/^\d+(\.\d+){0,3}([-+.][\w.-]+)?$/.test(version)) throw new Error(`"${version}" is not a valid version. Use numbers, like 1.2.0.`);
@@ -97,10 +98,13 @@ export async function build(argv, print = console.log) {
   const targets = String(o.targets || 'all').split(',').map((t) => t.trim().toLowerCase()).filter(Boolean).flatMap((t) => (t === 'all' ? TARGETS : [t]));
   const known = Object.entries(FORMATS).flatMap(([p, f]) => [p, ...f.map((x) => `${p}:${x}`)]); const wrong = targets.find((t) => !known.includes(t));
   if (wrong) throw new Error(`Unknown target "${wrong}". Use all, or any of: ${known.join(', ')}.`);
-  const iconFile = o.icon ? path.resolve(args.icon ? '.' : dir, o.icon) : ['icon.png', 'icons/icon-512.png', 'icon-512.png'].flatMap((n) => [path.join(dir, n), path.join(root, n)]).find((f) => !single && fs.existsSync(f));
+  const iconFile = o.icon ? path.resolve(args.icon ? '.' : dir, o.icon) : projectIcon(project);
   if (project.note) print(`Note: ${project.note}`);
+  const shell = Object.keys({ ...pkg.dependencies, ...pkg.devDependencies }).find((n) => /^(electron|@tauri-apps\/api)$/.test(n));
+  if (shell) print(`Note: this project also uses ${shell === 'electron' ? 'Electron' : 'Tauri'}. Only its web pages are packed, so parts that need ${shell === 'electron' ? 'Electron' : 'Tauri'} (its own windows, menus or file access) do not work here.`);
   if (/^com\.example\./.test(id)) print(`Note: ${id} is only for testing. Pass --id with your own ID before you publish; it cannot change later.`);
-  if (!iconFile) print('Note: no icon found, so the default icon is used. Pass --icon with a square PNG.');
+  if (!iconFile) print('Note: no square PNG icon of 256 px or more was found, so the default icon is used. Pass --icon with your own.');
+  else if (!o.icon && path.dirname(iconFile) !== dir) print(`Note: the icon is ${path.relative(dir, iconFile)}. Pass --icon to use another one.`);
 
   const missing = analyzeProject(files, { entry }).missingResources;
   for (const m of missing.slice(0, 8)) print(m.found ? `Warning: ${m.source} asks for "${m.reference}", but the file is called "${m.found}". That works on a Mac, not on Android, Linux or a website.` : `Warning: ${m.source} uses "${m.reference}", which is not in the folder.${/node_modules\//.test(m.reference) ? ' node_modules is never packed: copy the file into your site.' : ''}`);

@@ -32,7 +32,7 @@ export function findMacApp() {
   return { app: null, why: old ? `${old} is an older version without outside control. Install the current .dmg first.` : 'Universal App Builder is not in your Applications folder.' };
 }
 
-const later = (ms, message) => { let t; const p = new Promise((_, no) => { t = setTimeout(() => no(new Error(message)), ms); }); p.catch(() => {}); return { p, stop: () => clearTimeout(t) }; };
+const later = (ms, message) => { let t; const p = new Promise((_, no) => { t = setTimeout(() => no(Object.assign(new Error(message), { late: true })), ms); }); p.catch(() => {}); return { p, stop: () => clearTimeout(t) }; };
 
 /** Events: dialog {kind,message,accepted}, saving {path}, saved {path}, saveFailed {path,error}, link {url}, error {message}, gone */
 class Driver extends EventEmitter {
@@ -42,10 +42,12 @@ class Driver extends EventEmitter {
   next = 0;
   ask(write, ms, what) {
     if (!this.alive) return Promise.reject(new Error('The app window is closed. Call app_open first.'));
-    const id = ++this.next; const t = later(ms, `${what} took longer than ${Math.round(ms / 1000)} seconds.`);
+    const id = ++this.next; const t = later(ms, `${what} took longer than ${Math.round(ms / 1000)} second${Math.round(ms / 1000) === 1 ? '' : 's'}.`);
     const p = new Promise((yes, no) => { this.waiting.set(id, { yes, no }); }); write(id);
     return Promise.race([p, t.p]).finally(() => { t.stop(); this.waiting.delete(id); });
   }
+  /** Stops JavaScript that never ends, where that is possible. */
+  async halt() {}
   answer(id, error, value) { const w = this.waiting.get(id); if (w) error ? w.no(new Error(error.replace(/^Error: /, ''))) : w.yes(value); }
 }
 
@@ -113,6 +115,7 @@ export class BrowserDriver extends Driver {
     if (r.exceptionDetails) throw new Error((r.exceptionDetails.exception?.description || r.exceptionDetails.text).split('\n    at ')[0].replace(/^Error: /, ''));
     return r.result.value;
   }
+  async halt() { await this.send('Runtime.terminateExecution', {}, this.session, 3000).catch(() => {}); }
   setBusy(busy, accept) { this.busy = busy; this.accept = accept; }
   async setFolder(folder) { this.folder = folder; this.into = folder; await this.send('Browser.setDownloadBehavior', { behavior: 'allowAndName', downloadPath: folder, eventsEnabled: true }); }
   async shot() {

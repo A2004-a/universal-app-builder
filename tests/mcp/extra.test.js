@@ -21,3 +21,9 @@ test('apps made by the builder refuse outside control', { skip: !mac, timeout: 6
   const { W, c, good } = make('refuse'); await c.init(); await good('project_create', { folder: 'x', name: 'Plain', id: 'com.plain.app' }); const b = await good('project_build', { project: 'x', targets: ['macos:app'] }); await c.close(); execFileSync('ditto', ['-x', '-k', b.built[0].file, path.join(W, 'un')]);
   const p = spawn(path.join(W, 'un/Plain.app/Contents/MacOS/launcher'), ['--control'], { stdio: ['pipe', 'pipe', 'ignore'] }); let out = ''; p.stdout.on('data', (d) => { out += d; }); const code = await new Promise((r) => { p.on('close', r); }); assert.equal(code, 2); assert.match(out, /does not allow outside control/);
 });
+
+test('a hidden or private Mac window leaves the size of the person\'s own window alone', { skip: !mac, timeout: 60000 }, async () => {
+  const frame = () => { try { return execFileSync('defaults', ['read', 'com.universal.appbuilder', 'NSWindow Frame main'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }); } catch { return ''; } };
+  const { c, good } = make('frame'); await c.init(); const was = frame(); await good('app_open', { window: 'mac', hidden: true, private: true });
+  assert.equal((await good('app_window', { width: 512, height: 612 })).size, '512x612'); await good('app_close'); assert.equal(frame(), was); await c.close();
+});

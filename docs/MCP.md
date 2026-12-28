@@ -46,11 +46,11 @@ Without a window. The usual order is `project_create`, `project_check`, `project
 | `project_list`, `project_files` | Find projects and see what would be packed |
 | `project_create` | New project from a starter template |
 | `file_read`, `file_write`, `file_edit`, `file_move`, `file_delete` | Work on the files; replaced and deleted files are kept in `.uab-trash` |
-| `project_settings` | Name, package ID, version, icon and so on, kept in `uab.json` |
+| `project_settings` | Name, package ID, version, icon, extra folders to `keep` and so on, saved in `uab.json` |
 | `project_check` | Missing files, secrets in code, features a platform lacks |
 | `project_preview` | Runs the project in a hidden browser: a picture and every error |
 | `project_build` | `.dmg` `.app` `.exe` `.zip` `.msix` `.apk` `.aab` `.deb` `.tar.gz` PWA and Xcode kit |
-| `package_verify` | Checks a finished package, its checksum and signature |
+| `package_verify` | Reads every file in a finished package and checks checksums and signature |
 | `signing_keys` | Which Android keys exist, never the private part |
 
 In the app window. Start with `app_open`.

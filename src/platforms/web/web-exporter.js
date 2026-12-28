@@ -49,45 +49,105 @@ export function buildWebManifest(project, config = {}) {
   };
 }
 
+/** A short fingerprint of all files, so a changed file always means a new offline copy, even with the same version number. */
+export function contentStamp(entries) {
+  let a = 0x811c9dc5; let b = 0x1000193;
+  for (const { path, data } of entries) {
+    for (const part of [toBytes(path), data]) for (let i = 0; i < part.length; i++) { a = Math.imul(a ^ part[i], 0x01000193); b = Math.imul(b + part[i], 0x85ebca6b) ^ (b >>> 13); }
+  }
+  return ((a >>> 0).toString(16).padStart(8, '0') + (b >>> 0).toString(16).padStart(8, '0'));
+}
+
+/**
+ * Turns "/style.css" into "style.css" (or "../style.css") in pages and style sheets, so the site also works in a subfolder,
+ * such as GitHub Pages. Left alone when the app changes the address itself (pushState): its deep links need the root.
+ * needsRoot: some addresses still start with "/", so the site belongs at the root of a web address.
+ */
+export function relativePaths(files) {
+  const has = new Set(files.map((f) => f.path)); const ext = (p) => p.split('.').pop().toLowerCase();
+  const known = (rest) => { let p = rest.split(/[?#]/)[0]; try { p = decodeURIComponent(p); } catch { /* a plain % */ } return has.has(p) || has.has(`${p.replace(/\/$/, '')}/index.html`); };
+  const code = files.filter((f) => ['js', 'mjs', 'html', 'htm', 'css'].includes(ext(f.path)));
+  const hits = (t, re) => [...t.matchAll(re)].some((m) => known(m[1]));
+  // In code only a path that is really loaded counts, not every text that looks like one. The "return '/'+" form is how Vite adds its base.
+  const inCode = (t) => (/modulepreload/.test(t) && /(?:return|=>)\s*["'`]\/["'`]\s*\+\s*\w+\s*[;},]/.test(t)) || hits(t, /(?:\bfetch\s*\(|\bimport\s*\(?|\bfrom|\bWorker\s*\(|\bregister\s*\(|\bURL\s*\(|\.(?:src|href)\s*=|\b(?:src|href)\s*:)\s*["'`]\/(?!\/)([^"'`\s]+)["'`]/g);
+  const rooted = (f) => {
+    const t = toText(f.data); const kind = ext(f.path);
+    if (kind === 'css') return hits(t, /(?:url\(\s*["']?|@import\s+["'])\/(?!\/)([^"')\s]+)/gi);
+    if (kind !== 'html' && kind !== 'htm') return inCode(t);
+    const js = []; const rest = t.replace(/<!--[\s\S]*?-->/g, '').replace(/(<script\b[^>]*>)([\s\S]*?)<\/script\s*>/gi, (_, open, body) => { js.push(body); return open; });
+    return /<base\s[^>]*href\s*=\s*["']?\/["'\s>]/i.test(rest) || hits(rest, /(?:\s(?:src|href|poster|data|srcset|imagesrcset)\s*=\s*["']?|url\(\s*["']?|,\s*)\/(?!\/)([^"')\s>]+)/gi) || js.some(inCode);
+  };
+  if (!code.some(rooted)) return { files, needsRoot: false };
+  if (code.some((f) => ext(f.path) !== 'css' && /\bpushState\b/.test(toText(f.data)))) return { files, needsRoot: true };
+  const next = files.map((f) => {
+    const kind = ext(f.path); if (!['html', 'htm', 'css'].includes(kind)) return f;
+    const before = toText(f.data); const up = '../'.repeat(f.path.split('/').length - 1) || './';
+    const base = kind === 'css' ? null : /<base\s[^>]*href\s*=\s*["']?([^"'\s>]*)/i.exec(before)?.[1];
+    if (base && base !== '/') return f;
+    const to = (rest) => (!rest || known(rest) ? `${base ? './' : up}${rest}` : `/${rest}`);
+    const css = (t) => t.replace(/(url\(\s*["']?|@import\s+["'])\/(?!\/)([^"')\s]*)/gi, (_, lead, rest) => lead + to(rest));
+    const tag = (t) => (/^<base\s/i.test(t) ? t.replace(/(\shref\s*=\s*["']?)\/(?=["'\s>])/i, `$1${up}`) : css(t.replace(/(\s(?:src|href|poster|data)\s*=\s*["']?)\/(?!\/)([^"'\s>]*)/gi, (_, lead, rest) => lead + to(rest))
+      .replace(/(\s(?:image)?srcset\s*=\s*)("[^"]*"|'[^']*')/gi, (_, lead, list) => lead + list.replace(/(^["']\s*|,\s*)\/(?!\/)([^\s,"']*)/g, (_m, a, rest) => a + to(rest)))));
+    const html = (t) => t.replace(/<!--[\s\S]*?-->|(<script\b[^>]*>)([\s\S]*?<\/script\s*>)|(<style\b[^>]*>)([\s\S]*?<\/style\s*>)|<[a-z](?:"[^"]*"|'[^']*'|[^"'>])*>/gi,
+      (all, script, js, style, body) => (script ? tag(script) + js : style ? style + css(body) : all.startsWith('<!--') ? all : tag(all)));
+    const after = kind === 'css' ? css(before) : html(before); return after === before ? f : { ...f, data: toBytes(after) };
+  });
+  return { files: next, needsRoot: next.filter((f) => code.some((c) => c.path === f.path)).some(rooted) };
+}
+
+globalThis.H2A_relativePaths = relativePaths; // for the Home Screen export, which is a classic script
+
 export function buildServiceWorker(assetPaths, cacheVersion = '1.0.0', entryPath = 'index.html') {
-  const safeEntry = `./${String(entryPath || 'index.html').replace(/^\/+/, '')}`;
-  const safeList = assetPaths
-    .filter((p) => !p.endsWith('sw.js'))
-    .map((p) => `./${p.replace(/^\/+/, '')}`);
-  const uniqueAssets = [...new Set(['./', safeEntry, ...safeList])];
-  const cacheName = `uab-pwa-v${String(cacheVersion).replace(/[^a-zA-Z0-9._-]/g, '_')}`;
+  const url = (p) => { const path = String(p).replace(/^\/+/, ''); return `./${path.split('/').map((x) => encodeURIComponent(x)).join('/')}`; }; // names may hold # or %
+  const entry = url(entryPath || 'index.html');
+  const assets = [...new Set(['./', entry, ...assetPaths.filter((p) => p.replace(/^\/+/, '') !== 'sw.js').map(url)])];
+  const cacheName = `v${String(cacheVersion).replace(/[^a-zA-Z0-9._-]/g, '_')}`;
   return `/* Generated by Universal App Builder — Offline-first Service Worker */
-const CACHE_NAME = ${JSON.stringify(cacheName)};
-const ENTRY_URL = ${JSON.stringify(safeEntry)};
-const ASSETS = ${JSON.stringify(uniqueAssets, null, 2)};
+const PREFIX = 'uab:' + self.registration.scope + ':'; // other apps can share the same web address
+const CACHE_NAME = PREFIX + ${JSON.stringify(cacheName)};
+const ENTRY_URL = ${JSON.stringify(entry)};
+const ASSETS = ${JSON.stringify(assets, null, 2)};
+
+// Some hosts forward /index.html to /. A forwarded answer cannot be used for a page later, so a clean copy is kept.
+const clean = (res) => res.redirected ? new Response(res.body, { status: res.status, statusText: res.statusText, headers: res.headers }) : res;
+// A dropped connection stops the whole update, so the working old copy stays. A file the host refuses is only skipped.
+const keep = (cache, url) => fetch(url, { cache: 'reload' }).then((res) => res.ok ? cache.put(url, clean(res)) : undefined);
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS)).then(() => self.skipWaiting())
-  );
+  event.waitUntil(caches.open(CACHE_NAME).then((cache) => Promise.all(ASSETS.map((url) => keep(cache, url)))).then(() => self.skipWaiting()));
 });
 
+// Remove only this app's old copies. Names from before version 0.1.2 did not say which app they belong to, so their content is checked.
+const isOld = (name) => {
+  if (name === CACHE_NAME) return false;
+  if (name.startsWith(PREFIX)) return true;
+  if (!name.startsWith('uab-pwa-v')) return false;
+  return caches.open(name).then((cache) => cache.keys()).then((list) => list.every((r) => r.url.startsWith(self.registration.scope)));
+};
 self.addEventListener('activate', (event) => {
-  event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
-    ).then(() => self.clients.claim())
-  );
+  event.waitUntil(caches.keys().then((names) => Promise.all(names.map(async (name) => (await isOld(name)) && caches.delete(name)))).then(() => self.clients.claim()));
 });
 
+// Video and audio ask for parts of a file; Safari plays them only when it gets just that part.
+async function part(res, range) {
+  const m = /^bytes=(\\d*)-(\\d*)$/.exec(range); if (!m || (!m[1] && !m[2])) return res;
+  const all = await res.blob(); const size = all.size;
+  const from = m[1] ? Number(m[1]) : Math.max(0, size - Number(m[2])); const to = m[1] && m[2] ? Math.min(size - 1, Number(m[2])) : size - 1;
+  if (from > to) return new Response('', { status: 416, headers: { 'Content-Range': 'bytes */' + size } });
+  const type = res.headers.get('Content-Type') || '';
+  return new Response(all.slice(from, to + 1, type), { status: 206, headers: { 'Content-Type': type, 'Content-Length': String(to - from + 1), 'Content-Range': 'bytes ' + from + '-' + to + '/' + size } });
+}
+
+// The app's own files come from the offline copy. Everything else, such as live data, always comes from the network.
 self.addEventListener('fetch', (event) => {
-  if (event.request.method !== 'GET') return;
-  event.respondWith(
-    caches.match(event.request).then((cached) =>
-      cached || fetch(event.request).then((res) => {
-        if (res && res.status === 200 && res.type === 'basic') {
-          const copy = res.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
-        }
-        return res;
-      }).catch(() => event.request.mode === 'navigate' ? caches.match(ENTRY_URL) : undefined)
-    )
-  );
+  const { request } = event;
+  if (request.method !== 'GET' || !request.url.startsWith(self.location.origin)) return;
+  event.respondWith((async () => {
+    const cache = await caches.open(CACHE_NAME); const page = request.mode === 'navigate';
+    const found = await cache.match(request, { ignoreSearch: page });
+    if (found) return request.headers.has('range') ? part(found, request.headers.get('range')) : found;
+    try { return await fetch(request); } catch (error) { const start = page && await cache.match(ENTRY_URL); if (start) return start; throw error; }
+  })());
 });
 `;
 }
@@ -141,8 +201,9 @@ export async function exportWebPwa(project, config = {}, { minify = true } = {})
   let hasManifest = false;
   let hasSw = false;
 
-  for (const f of project.files) {
-    const path = f.path.replace(/^\/+/, '');
+  const plain = relativePaths(project.files.map((f) => ({ ...f, path: f.path.replace(/^\/+/, '') })));
+  for (const f of plain.files) {
+    const { path } = f;
     if (path.toLowerCase() === 'manifest.webmanifest') hasManifest = true;
     if (path.toLowerCase() === 'sw.js') hasSw = true;
     let data = toBytes(f.data);
@@ -164,7 +225,7 @@ export async function exportWebPwa(project, config = {}, { minify = true } = {})
     assetPaths.push('manifest.webmanifest');
   }
   if (!hasSw) {
-    const swData = toBytes(buildServiceWorker(assetPaths, project.versionName || '1.0.0', entryPath));
+    const swData = toBytes(buildServiceWorker(assetPaths, `${project.versionName || '1.0.0'}-${contentStamp(outEntries)}`, entryPath));
     outEntries.push({ path: 'sw.js', data: swData });
     assetPaths.push('sw.js');
   }
@@ -173,7 +234,9 @@ export async function exportWebPwa(project, config = {}, { minify = true } = {})
     `# ${project.name || 'Web App'} — Web / PWA Distribution\n\n` +
     `Version: ${project.versionName || '1.0.0'}\n` +
     `Entry: ${entryPath}\n\n` +
-    `Serve over HTTPS (or http://localhost) to enable offline Service Worker caching.\n`
+    `Upload all files to an HTTPS host. The app then works offline after the first visit.\n` +
+    (plain.needsRoot ? 'Put it at the root of a web address (https://app.example.com/), not in a subfolder: its pages use addresses that start with "/".\n' : 'A subfolder is fine too, for example on GitHub Pages.\n') +
+    'To update, upload the new files. People get them the second time they open the app.\n'
   );
   if (!assetPaths.some((p) => p.toLowerCase() === 'readme-pwa.txt')) {
     outEntries.push({ path: 'README-PWA.txt', data: readme });
@@ -184,6 +247,7 @@ export async function exportWebPwa(project, config = {}, { minify = true } = {})
 
   return {
     entries: outEntries,
+    needsRoot: plain.needsRoot,
     entryPath,
     manifest,
     zipBytes,

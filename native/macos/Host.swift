@@ -177,7 +177,7 @@ final class Browser: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDeleg
             window.setContentSize(NSSize(width: min(size.width, screen.width), height: min(size.height, screen.height - 28)))
         }
         window.center()
-        if main { window.setFrameAutosaveName("main") }
+        if main && app.keepsWindow { window.setFrameAutosaveName("main") }
         watching.append(web.observe(\.title) { [weak self] v, _ in
             guard let self else { return }
             let t = v.title ?? ""
@@ -468,6 +468,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     var windows: [Browser] = []
     var selfTest: SelfTest?
     var control: Control?
+    /// A test run, or a hidden or private window opened by an assistant, must not change the size the person chose for their own window.
+    var keepsWindow: Bool { selfTest == nil && control?.hidden != true && control?.isPrivate != true }
     private var server: FileServer!
 
     func applicationDidFinishLaunching(_ n: Notification) {

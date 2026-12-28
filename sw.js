@@ -1,5 +1,5 @@
 /* Universal App Builder: offline support. Online, pages always get the newest files; offline, the last good copy. */
-const CACHE_NAME = 'uab-shell-v0.1.1';
+const CACHE_NAME = 'uab-shell-v0.1.2';
 // Kept complete by scripts/validate-project.js, which compares this list with index.html and the modules it loads.
 const CORE_ASSETS = [
   './',
@@ -42,6 +42,7 @@ const CORE_ASSETS = [
   './src/platforms/android/apk-core.js',
   './src/platforms/android/dex-payload.js',
   './src/platforms/ios/adapter.js',
+  './src/platforms/ios/xcode-project.js',
   './src/platforms/linux/adapter.js',
   './src/platforms/macos/adapter.js',
   './src/platforms/macos/host-payload.js',

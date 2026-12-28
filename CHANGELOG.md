@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.1.2 (2026-12-28)
+- **Added**: the iPhone kit is now a finished Xcode project. Open `WebApp.xcodeproj`, choose your team and press Run. Before, you had to make the project yourself or install XcodeGen, and the kit from the command line had no project at all.
+- **Added**: the command line and the AI assistant tools find the project's own icon, and use the app's name instead of the whole page title.
+- **Added**: tests, documents and native projects that no page uses are left out, which can halve the size of an app. You see what was left out; `--keep` packs it anyway.
+- **Added**: a note when a project depends on Electron or Tauri, because only its web pages are packed.
+- **Fixed**: iPhone apps can use JavaScript modules, `fetch()`, WebAssembly and workers. Links to other sites open in Safari, and saved files open the share sheet.
+- **Fixed**: visitors of a web app kept the old files after an update that had the same version number.
+- **Fixed**: a web app in a subfolder, such as GitHub Pages, lost its styles and scripts when its paths start with `/`. This goes for both web exports. If the app only works at the root of a web address, you are told.
+- **Fixed**: web apps offline: pages on hosts that forward `/index.html`, files with `#` in the name, files whose name ends in `sw.js`, video and audio in Safari, and live data that was kept forever.
+- **Fixed**: two web apps on one site no longer delete each other's offline copy.
+- **Fixed**: Android packages from the command line ask for the camera, microphone, location or vibration when the code uses them. Before, these never worked there.
+- **Fixed**: a scripted click on a file, right after the list changed, could be lost.
+- **Fixed**: files the app remembers were not loaded again when it opened in a background tab or a hidden window.
+- **Fixed**: `package_verify` called a damaged `.deb`, `.msix` or `.aab` fine. Every file inside is now read and compared with its checksum.
+- **Fixed**: a hidden, private or test window of the Mac app changed the size of your own window.
+- **Fixed**: AI assistant tools: a page that never finishes no longer blocks every later call; a refused value stays as it was; a wrong key or selector is reported; a hidden Mac window shows up-to-date text; edits work in files with Windows line ends; a folder is not moved into itself.
+- **Added**: the project check finds today's Anthropic, OpenAI, GitHub, Slack and Stripe keys.
+- **Added**: `keep` in `project_settings` and `project_build`, and a note in `app_load` about what was left out.
+- **Fixed**: Linux apps from the `.tar.gz` were listed under Development, and showed old files after an update.
+
 ## 0.1.1 (2026-12-27)
 - **Fixed**: a React, Vue or Vite project was packed as source code, so the finished app opened blank. The finished pages in `dist`, `build`, `out` or `www` are now found and used; without them, you are told to run the build first.
 - **Fixed**: folders named `dist` or `releases` inside a site, such as `vendor/bootstrap/dist`, were left out of the app without a word.

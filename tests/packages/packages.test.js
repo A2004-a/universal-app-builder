@@ -8,6 +8,8 @@ import test, { after } from 'node:test';
 import zlib from 'node:zlib';
 import { listZipEntries } from '../../src/utils/zip-utils.js';
 import { loadEngines } from '../../scripts/lib/engines.js';
+import { nameFromTitle, projectIcon, projectName } from '../../scripts/lib/project-details.js';
+import { blank, encodePng } from '../../scripts/lib/png.js';
 import { findPages, packagesFolder, readProject } from '../../scripts/lib/project-source.js';
 import { build, parseArgs, testDmg } from '../../scripts/uab.js';
 
@@ -126,6 +128,47 @@ test('the .deb has the three members dpkg needs, in order', async () => {
   assert.deepEqual(parts.map((p) => p[0]), ['debian-binary', 'control.tar.gz', 'data.tar.gz']);
   const control = zlib.gunzipSync(parts[1][1]).toString();
   assert.match(control, /Package: com\.test\.cafe\n/); assert.match(control, /\nArchitecture: all\n/);
+});
+
+const zipText = async (data) => { const e = await loadEngines().ApkCore.readZip(new Uint8Array(data)); return new Map(e.map((x) => [x.path, new TextDecoder().decode(x.data)])); };
+
+test('the app gets its own name, not the whole page title', () => {
+  const names = { 'PlotStudio — Scientific Graphing Workbench': 'PlotStudio', 'SlideBeta v0.1.1 – Studio': 'SlideBeta', 'Home | My Shop': 'My Shop', 'Q&amp;A: ask us': 'Q&A', 'Café & Notes': 'Café & Notes', 'E-Mail 2': 'E-Mail 2', 'Vite + React + TS': null, Document: null, '': null };
+  for (const [t, n] of Object.entries(names)) assert.equal(nameFromTitle(t), n, t);
+  const dir = tree('named', { 'index.html': '<title>Vite App</title>', 'package.json': '{"build":{"productName":"Real Name"}}' }); assert.equal(projectName(readProject(dir), '<title>Vite App</title>'), 'Real Name');
+  fs.writeFileSync(path.join(dir, 'package.json'), '{}'); assert.equal(projectName(readProject(dir), '<title>Vite App</title>'), 'named');
+});
+
+test('the icon of the project is found, and a small, wide or outside one is not used', () => {
+  const png = (w, h = w) => encodePng(blank(w, h, [200, 30, 30, 255])); const put = (dir, n, d) => { fs.mkdirSync(path.dirname(path.join(dir, n)), { recursive: true }); fs.writeFileSync(path.join(dir, n), d); };
+  const dir = tree('icons', { 'index.html': '<link rel="icon" href="/img/brand.png"><title>I</title>' }); const icon = () => { const f = projectIcon(readProject(dir)); return f && path.relative(dir, f).split(path.sep).join('/'); };
+  put(dir, 'img/brand.png', png(64)); put(dir, 'img/wide-icon.png', png(512, 300)); assert.equal(icon(), null);
+  put(dir, 'desktop/icon.png', png(512)); assert.equal(icon(), 'desktop/icon.png'); put(dir, 'img/brand.png', png(256)); assert.equal(icon(), 'img/brand.png'); put(dir, 'icon.png', png(256)); assert.equal(icon(), 'icon.png');
+});
+
+test('support folders are left out only when no page reaches them', async () => {
+  const dir = tree('support', { 'index.html': '<title>S</title><script src="js/a.js"></script><a href="docs/help.html">Help</a>', 'js/a.js': '// see tests/ and https://x.org/android/\nfetch("./platforms/list.json")', 'docs/help.html': 'x', 'platforms/list.json': '[]', 'tests/t.js': '1', 'android/app/x.txt': '1', 'tools/build.js': 'copy("tests/")', 'package.json': '{"scripts":{"t":"node tests/t.js"}}', 'README.md': 'x', 'robots.txt': '' });
+  const list = (keep) => readProject(dir, null, keep && { keep }).files.map((f) => f.path); const web1 = ['docs/help.html', 'index.html', 'js/a.js', 'platforms/list.json', 'robots.txt', 'tools/build.js'];
+  assert.deepEqual(list(), web1); assert.match(readProject(dir).note, /README\.md, android\/, package\.json, tests\//);
+  assert.ok(list('tests').includes('tests/t.js') && !list('tests').includes('README.md')); assert.equal(list('all').length, 10);
+  fs.writeFileSync(path.join(dir, 'uab.json'), '{"keep":["android"]}'); assert.ok(list().includes('android/app/x.txt'));
+  assert.match((await web(dir)).log, /Left out/);
+});
+
+test('the iPhone kit is a finished Xcode project that asks only for what the code uses', async () => {
+  const kit = await zipText((await file('Xcode kit (.zip)')).data); const plist = kit.get('Info.plist'); const pbx = kit.get('WebApp.xcodeproj/project.pbxproj');
+  for (const n of ['WebApp.swift', 'PrivacyInfo.xcprivacy', 'www/index.html', 'www/js/a.js', 'Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png']) assert.ok(kit.has(n), n);
+  assert.match(pbx, /PRODUCT_BUNDLE_IDENTIFIER = "com\.test\.cafe"/); assert.match(plist, /Café Notes/); assert.doesNotMatch(plist, /UsageDescription/); assert.doesNotMatch(kit.get('WebApp.swift'), /__[A-Z]+__/);
+  const ids = [...pbx.matchAll(/^\t\t([0-9A-F]{24}) = /gm)].map((m) => m[1]); assert.equal(new Set(ids).size, ids.length); for (const [id] of pbx.matchAll(/\b0AB[0-9A-F]{21}\b/g)) assert.ok(ids.includes(id), `${id} is not defined`);
+  const cam = tree('cam', { 'index.html': '<title>C</title><script>navigator.mediaDevices.getUserMedia({ video: true }); navigator.geolocation.getCurrentPosition(f)</script>' });
+  const r = await build([cam, '--targets', 'ios,android:apk', '--id', 'com.test.my_cam', '--key', path.join(tmp, 'key.json'), '--out', path.join(tmp, 'cam-out')], () => {});
+  const k2 = await zipText(r.find((x) => x.platform === 'ios').data); assert.match(k2.get('Info.plist'), /NSCameraUsageDescription/); assert.match(k2.get('Info.plist'), /NSLocationWhenInUse/); assert.doesNotMatch(k2.get('Info.plist'), /NSMicrophone/); assert.match(k2.get('WebApp.xcodeproj/project.pbxproj'), /com\.test\.my-cam/);
+  const manifest = Buffer.from((await loadEngines().ApkCore.readZip(new Uint8Array(r.find((x) => x.platform === 'android').data))).find((x) => x.path === 'AndroidManifest.xml').data); const holds = (s) => manifest.includes(Buffer.from(s, 'utf16le')) || manifest.includes(Buffer.from(s));
+  assert.ok(holds('android.permission.CAMERA')); assert.ok(holds('android.permission.ACCESS_FINE_LOCATION')); assert.ok(!holds('android.permission.RECORD_AUDIO'));
+});
+
+test('Linux apps are listed with the utilities and always show the newest files', async () => {
+  const tar = zlib.gunzipSync((await file('tar.gz')).data).toString('latin1'); assert.match(tar, /Categories=Utility;/); assert.doesNotMatch(tar, /Development/); assert.match(tar, /'Cache-Control', 'no-cache'/);
 });
 
 test('the command line explains mistakes', async () => {

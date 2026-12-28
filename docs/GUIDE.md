@@ -115,7 +115,7 @@ node scripts/uab.js build ./my-site --targets macos --test                      
 node scripts/uab.js                                                              # all options
 ```
 
-Files go to `dist/` with `SHA256SUMS.txt`. If `dist/` already holds other files, they go to `apps/`. Hidden files (`.env`, `.git`), key files, `node_modules` and finished installers are never packed. For a React, Vue, Vite or Angular project run its own build first; the finished pages are then found by themselves. Missing files and wrong capital letters are listed as warnings. The Android signing key is kept in `~/.universal-app-builder/keys/`; back it up, because updates need the same key.
+Files go to `dist/` with `SHA256SUMS.txt`. If `dist/` already holds other files, they go to `apps/`. Hidden files (`.env`, `.git`), key files, `node_modules` and finished installers are never packed. Tests, documents, `README`, `package.json` and folders such as `android` or `desktop` are left out when no page uses them; the build says which. Pack them with `--keep docs,tests`, `--keep all` or `"keep": ["docs"]` in `uab.json`. The name comes from `package.json` (`productName`), the page title or the folder, and the icon from the project itself; `--name` and `--icon` win. For a React, Vue, Vite or Angular project run its own build first; the finished pages are then found by themselves. Missing files and wrong capital letters are listed as warnings. The Android signing key is kept in `~/.universal-app-builder/keys/`; back it up, because updates need the same key.
 
 `node scripts/build-all.js --config-only` still writes the native toolchain configs.
 
@@ -200,15 +200,15 @@ Set `APP_MAINTAINER` via environment variable before building.
 
 #### What Works on Any OS (Including Windows)
 - **iOS Web App `.zip`**: Home-screen web app bundle with Apple touch icons & manifest.
-- **Xcode Kit `.zip`**: Generated iOS wrapper project ready to open in Xcode on a Mac.
+- **Xcode Kit `.zip`**: A finished Xcode project (`WebApp.xcodeproj`) with your files in `www/`, the icon, the privacy manifest and the permission texts your code needs.
 - **Capacitor iOS Config**: `build/ios/capacitor.config.json` (or via Universal Panel `mode=config`).
 
 #### Finalizing on macOS
-1. Open the exported Xcode project (or Capacitor `ios/` workspace) on macOS.
+1. Unzip the kit and double-click `WebApp.xcodeproj`.
 2. Configure your Bundle Identifier (must not be `com.example.*`).
-3. Configure signing team & provisioning profile in Xcode (or CI secrets — never commit certificates).
+3. Choose your team: WebApp > Signing & Capabilities (never commit certificates).
 4. Test on Simulator and a physical device.
-5. Archive & upload via Xcode Organizer or Transporter.
+5. **Product → Archive**, then upload from the Organizer. Without a Mac, the kit from the app window also holds a GitHub workflow that builds and uploads to TestFlight; see `README-TESTFLIGHT.txt`.
 
 ---
 

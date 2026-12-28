@@ -4,12 +4,14 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import zlib from 'node:zlib';
 import { listTemplates, getTemplate } from '../../../src/features/template-manager/templates.js';
 import { analyzeProject } from '../../../src/services/validation-service/project-analyzer.js';
 import { formatBytes } from '../../../src/utils/bytes.js';
 import { listZipEntries } from '../../../src/utils/zip-utils.js';
 import { createStaticServer } from '../../serve.js';
 import { testDmg } from '../../uab.js';
+import { projectName } from '../project-details.js';
 import { packagesFolder, readProject } from '../project-source.js';
 import { ROOT, loadEngines } from '../engines.js';
 import { FORMATS, TARGETS } from '../package-app.js';
@@ -27,6 +29,7 @@ const SETTINGS = {
   name: S('App name'), id: S('Package ID such as com.yourname.app. It cannot change after you publish'), version: S('Version such as 1.2.0'),
   code: { type: 'integer', minimum: 1, maximum: 2100000000, description: 'Android version code; raise it for every update' }, entry: S('Start page, for example index.html'), icon: S('Square PNG inside the project'),
   size: S('Desktop window size such as 1100x750'), background: S('Colour while the app loads, such as #1c5fd0'), category: S('Mac category such as productivity'), copyright: S('Copyright line'),
+  keep: { type: 'array', items: S('Folder or file', { minLength: 1 }), description: 'Folders or files to pack although no page uses them, such as ["docs"], or ["all"]' },
 };
 const BAD = {
   id: [/^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$/, 'Use letters, digits and dots, like com.yourname.app.'], version: [/^\d+(\.\d+){0,3}([-+.][\w.-]+)?$/, 'Use numbers, like 1.2.0.'],
@@ -34,6 +37,8 @@ const BAD = {
 };
 export const TARGET_LIST = [...TARGETS, ...Object.entries(FORMATS).flatMap(([p, l]) => l.map((f) => `${p}:${f}`)), 'all'];
 
+/** The command line says --keep; here it is a setting. */
+const forTools = (note) => note.replace('use --keep with their names, or --keep all', 'use the keep setting with their names, or "all"');
 const isText = (b) => { const h = b.subarray(0, 8000); if (h.includes(0)) return false; try { new TextDecoder('utf-8', { fatal: true }).decode(h.length === b.length ? b : h.subarray(0, h.length - 4)); return true; } catch { return false; } };
 const sha = (b) => crypto.createHash('sha256').update(b).digest('hex');
 const readSettings = (dir) => { const f = path.join(dir, 'uab.json'); if (!fs.existsSync(f)) return {}; try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { throw new Error(`uab.json is not valid JSON: ${e.message}`); } };
@@ -48,6 +53,17 @@ function runBuild(args, ctx) {
   });
 }
 
+const gunzip = (b) => { try { return zlib.gunzipSync(b); } catch { throw new Error('The file is damaged: it cannot be unpacked.'); } };
+/** The parts of a .deb, each unpacked once: gzip carries a checksum, so damage shows. */
+function debParts(b) {
+  const parts = new Map(); const text = (from, to) => Buffer.from(b.subarray(from, to)).toString('latin1').trim();
+  for (let at = 8; at < b.length;) {
+    const size = Number(text(at + 48, at + 58)); if (text(at + 58, at + 60) !== '`' || !Number.isInteger(size) || at + 60 + size > b.length) throw new Error('The file is damaged: it ends too early or its list of parts is wrong.');
+    const name = text(at, at + 16).replace(/\/$/, ''); const data = b.subarray(at + 60, at + 60 + size); parts.set(name, name.endsWith('.gz') ? gunzip(data) : data); at += 60 + size + (size % 2);
+  }
+  return parts;
+}
+
 async function verifyPackage(file) {
   const b = new Uint8Array(fs.readFileSync(file)); const n = path.basename(file).toLowerCase(); const r = { file, size: formatBytes(b.length), sha256: sha(b) }; const e = loadEngines();
   const need = (ok, why) => { if (!ok) throw new Error(why); }; const has = (names, ...w) => { for (const x of w) need(names.includes(x), `${x} is missing inside the package.`); };
@@ -55,6 +71,7 @@ async function verifyPackage(file) {
   try {
     if (/\.(apk|aab)$/.test(n)) {
       const apk = n.endsWith('.apk'); has(listZipEntries(b).map((x) => x.name), ...(apk ? ['AndroidManifest.xml', 'classes.dex', 'resources.arsc'] : ['base/manifest/AndroidManifest.xml', 'BundleConfig.pb']));
+      await e.ApkCore.readZip(b, () => {}); // every file inside, against its checksum
       const keys = fs.existsSync(keyDir()) ? fs.readdirSync(keyDir()).filter((k) => k.endsWith('.json')) : []; let signer = null; let last = null;
       for (const k of keys) {
         try { const j = JSON.parse(fs.readFileSync(path.join(keyDir(), k), 'utf8')); const key = { spki: new Uint8Array(Buffer.from(j.spki, 'base64')), cert: new Uint8Array(Buffer.from(j.cert, 'base64')) }; const v = await e.ApkCore[apk ? 'verifyApk' : 'verifyJar'](b, key); if (v === true || v?.ok || v?.valid) { signer = k.replace(/\.json$/, ''); break; } } catch (x) { last = x; if (/digest|damaged|missing|not found/.test(x.message) && apk) throw x; }
@@ -71,11 +88,11 @@ async function verifyPackage(file) {
       const t = await testDmg(file); const r2 = done('Mac disk image', ['the disk opens', 'the signature is valid', ...(t.started ? [`the app starts and shows "${t.title}"`] : [])]); return t.started ? r2 : { ...r2, note: 'Not started: macOS marks this file as downloaded, so the person has to allow the app once (right-click it, then Open, or System Settings > Privacy & Security > Open Anyway).' };
     }
     if (/\.(zip|msix)$/.test(n)) {
-      const list = listZipEntries(b).map((x) => x.name); if (n.endsWith('.msix')) { has(list, 'AppxManifest.xml', 'AppxBlockMap.xml', 'App.exe'); return done('Windows Store package', ['manifest, block map and program are inside']); }
+      const list = listZipEntries(b).map((x) => x.name); if (n.endsWith('.msix')) { has(list, 'AppxManifest.xml', 'AppxBlockMap.xml', 'App.exe'); await e.ApkCore.readZip(b, () => {}); return done('Windows Store package', ['manifest, block map and program are inside', `all ${list.length} files can be read`]); }
       const files = await e.ApkCore.readZip(b); need(files.length, 'The ZIP is empty.'); return done('ZIP', [`all ${files.length} files can be read`]);
     }
-    if (n.endsWith('.deb')) { need(Buffer.from(b.subarray(0, 8)).toString() === '!<arch>\n', 'This is not a Debian package.'); return done('Debian package', ['the package header is right']); }
-    if (/\.(tar\.gz|tgz)$/.test(n)) { const raw = new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()); need(raw.length % 512 === 0 && Buffer.from(raw.subarray(257, 262)).toString() === 'ustar', 'This is not a tar archive.'); return done('Linux archive', ['unpacks without errors']); }
+    if (n.endsWith('.deb')) { need(Buffer.from(b.subarray(0, 8)).toString() === '!<arch>\n', 'This is not a Debian package.'); const parts = debParts(b); need(parts.has('debian-binary') && [...parts.keys()].some((k) => k.startsWith('control.tar')) && [...parts.keys()].some((k) => k.startsWith('data.tar')), 'A part of the package is missing.'); return done('Debian package', ['the package header is right', `all ${parts.size} parts can be read`]); }
+    if (/\.(tar\.gz|tgz)$/.test(n)) { const raw = gunzip(b); need(raw.length % 512 === 0 && Buffer.from(raw.subarray(257, 262)).toString() === 'ustar', 'This is not a tar archive.'); return done('Linux archive', ['unpacks without errors']); }
   } catch (x) { return { ...r, ok: false, problem: x.message }; }
   throw new Error('Give an .apk, .aab, .exe, .msix, .zip, .dmg, .deb or .tar.gz file.');
 }
@@ -87,7 +104,7 @@ export function projectTools(files, version) {
   const PROJECT = S('Project folder', { minLength: 1 });
   const summary = (dir) => {
     const s = readSettings(dir); const r = readProject(dir); const page = r.files.find((f) => f.path === (s.entry || 'index.html'));
-    return { project: dir, ...(r.note ? { pages: r.root, note: r.note } : {}), ...(r.needsBuild ? { needsBuild: r.needsBuild } : {}), name: s.name || (page && /<title[^>]*>([^<]{1,50})<\/title>/i.exec(new TextDecoder().decode(page.data))?.[1].trim()) || path.basename(dir), id: s.id || null, version: s.version || null, files: r.files.length, size: formatBytes(r.files.reduce((n, f) => n + f.data.length, 0)) };
+    return { project: dir, ...(r.note ? { pages: r.root, note: forTools(r.note) } : {}), ...(r.needsBuild ? { needsBuild: r.needsBuild } : {}), name: s.name || projectName(r, page && new TextDecoder().decode(page.data)), id: s.id || null, version: s.version || null, files: r.files.length, size: formatBytes(r.files.reduce((n, f) => n + f.data.length, 0)) };
   };
 
   return [
@@ -113,7 +130,7 @@ export function projectTools(files, version) {
       } },
 
     { name: 'project_files', title: 'List project files', annotations: READ, inputSchema: obj({ project: PROJECT }, ['project']),
-      description: 'The files that would go into the app. Hidden files, keys, node_modules and finished packages are never packed, so they are not listed.',
+      description: 'The files that would go into the app. Hidden files, keys, node_modules and finished packages are never packed, so they are not listed. Folders no page uses, such as tests and docs, are left out and named in the note; the keep setting brings them back.',
       run: ({ project: p }) => { const l = readProject(project(p)).files; return { ...summary(project(p)), list: l.slice(0, 2000).map((f) => `${f.path} (${formatBytes(f.data.length)})`) }; } },
 
     { name: 'file_read', title: 'Read a file', annotations: READ, inputSchema: obj({ path: S('File', { minLength: 1 }), from_line: { type: 'integer', minimum: 1 }, lines: { type: 'integer', minimum: 1 } }, ['path']),
@@ -122,7 +139,7 @@ export function projectTools(files, version) {
         const f = at(p, { exists: true, kind: 'file' }); const b = fs.readFileSync(f);
         if (/\.png$/i.test(f) && b.length < 5e6) return [`${f} (${formatBytes(b.length)})`, { png: b.toString('base64') }];
         if (!isText(b)) return { file: f, size: formatBytes(b.length), sha256: sha(b), note: 'Not a text file.' };
-        const t = b.toString('utf8'); refusePrivateKey(t, path.basename(f)); const all = t.split('\n'); const part = all.slice(from - 1, lines ? from - 1 + lines : undefined).join('\n');
+        const t = b.toString('utf8'); refusePrivateKey(t, path.basename(f)); const all = t.split('\n'); if (from > all.length) throw new Error(`The file has only ${all.length} lines.`); const part = all.slice(from - 1, lines ? from - 1 + lines : undefined).join('\n');
         if (part.length > TEXT_MAX) throw new Error(`That is ${part.length} characters; the limit is ${TEXT_MAX}. The file has ${all.length} lines: use from_line and lines.`); return part || '(empty)';
       } },
 
@@ -137,21 +154,24 @@ export function projectTools(files, version) {
     { name: 'file_edit', title: 'Edit a file', annotations: CHANGE, inputSchema: obj({ path: S('File', { minLength: 1 }), old_text: S('Exact text to replace', { minLength: 1 }), new_text: S('Text to put there'), all: { type: 'boolean', description: 'Replace every match instead of requiring exactly one' } }, ['path', 'old_text', 'new_text']),
       description: 'Replaces exact text in a file. Fails without changing anything when the text is missing or appears more than once.',
       run: ({ path: p, old_text: a, new_text: b, all }) => {
-        const f = at(p, { write: true, exists: true, kind: 'file' }); const raw = fs.readFileSync(f); if (!isText(raw)) throw new Error('Not a text file.'); const t = raw.toString('utf8'); const n = t.split(a).length - 1;
+        const f = at(p, { write: true, exists: true, kind: 'file' }); const raw = fs.readFileSync(f); if (!isText(raw)) throw new Error('Not a text file.'); const t = raw.toString('utf8');
+        // Windows files end lines with \r\n, which file_read shows but few assistants repeat.
+        if (!t.includes(a) && t.includes('\r\n')) { const crlf = (s) => s.replace(/\r?\n/g, '\r\n'); a = crlf(a); b = crlf(b); }
+        const n = t.split(a).length - 1;
         if (!n) throw new Error('old_text is not in the file.'); if (n > 1 && !all) throw new Error(`old_text appears ${n} times. Give more of the text around it, or pass all.`);
         fs.writeFileSync(f, t.split(a).join(b)); return { saved: f, replaced: n };
       } },
 
     { name: 'file_move', title: 'Rename or move', annotations: ADD, inputSchema: obj({ from: S('File or folder', { minLength: 1 }), to: S('New path; must not exist', { minLength: 1 }) }, ['from', 'to']),
       description: 'Renames or moves a file or folder inside the allowed folders. Never replaces anything.',
-      run: ({ from, to }) => { const a = at(from, { write: true, exists: true }); const b = at(to, { write: true }); if (roots.includes(a)) throw new Error('An allowed folder itself cannot be moved.'); if (fs.existsSync(b)) throw new Error(`${b} already exists.`); fs.mkdirSync(path.dirname(b), { recursive: true }); fs.renameSync(a, b); return { from: a, to: b }; } },
+      run: ({ from, to }) => { const a = at(from, { write: true, exists: true }); const b = at(to, { write: true }); if (roots.includes(a)) throw new Error('An allowed folder itself cannot be moved.'); if (fs.existsSync(b)) throw new Error(`${b} already exists.`); if (b.startsWith(a + path.sep)) throw new Error('A folder cannot be moved into itself.'); fs.mkdirSync(path.dirname(b), { recursive: true }); fs.renameSync(a, b); return { from: a, to: b }; } },
 
     { name: 'file_delete', title: 'Delete', annotations: CHANGE, inputSchema: obj({ path: S('File or folder', { minLength: 1 }) }, ['path']),
       description: 'Removes a file or folder by moving it to the hidden .uab-trash folder, so the person can still get it back.',
       run: ({ path: p }) => { const f = at(p, { write: true, exists: true }); return { removed: f, keptAt: trash(f) }; } },
 
     { name: 'project_settings', title: 'Project settings', annotations: ADD, inputSchema: obj({ project: PROJECT, set: { ...obj(SETTINGS), description: 'Only the settings to change. Leave out to just read.' } }, ['project']),
-      description: 'Reads or changes the app details saved in uab.json: name, package ID, version, version code, icon, start page, window size. project_build and app_load use them.',
+      description: 'Reads or changes the app details saved in uab.json: name, package ID, version, version code, icon, start page, window size, extra files to keep. project_build and app_load use them.',
       run: ({ project: p, set }) => {
         const dir = project(p); const s = readSettings(dir); if (!set || !Object.keys(set).length) return { project: dir, settings: s };
         clean(set); for (const k of ['entry', 'icon']) if (set[k]) at(path.join(dir, set[k]), { exists: true, kind: 'file' });
@@ -161,7 +181,7 @@ export function projectTools(files, version) {
     { name: 'project_check', title: 'Check a project', annotations: READ, inputSchema: obj({ project: PROJECT }, ['project']),
       description: 'Finds problems before building: missing files, possible secrets in the code, features that do not work on some platforms, missing phone layout, frameworks that need their own build first.',
       run: ({ project: p }) => {
-        const dir = project(p); const got = readProject(dir); const r = analyzeProject(got.files, readSettings(dir)); return { project: dir, ...(got.note ? { pages: got.root, note: got.note } : {}), ...(got.needsBuild ? { needsBuild: got.needsBuild } : {}), ...(got.choose ? { choose: `The pages are in one of these folders: ${got.choose.join(', ')}` } : {}), type: r.projectType, startPage: r.entry, files: r.totalFiles, size: r.totalSizeLabel, frameworks: r.frameworkInfo.frameworks, missingFiles: r.missingResources, security: r.securityFindings, unsupported: r.unsupportedApis, layout: r.responsive.issues, webAddresses: r.externalDependencies.slice(0, 30), advice: r.platformSuggestions };
+        const dir = project(p); const got = readProject(dir); const r = analyzeProject(got.files, readSettings(dir)); return { project: dir, ...(got.note ? { pages: got.root, note: forTools(got.note) } : {}), ...(got.needsBuild ? { needsBuild: got.needsBuild } : {}), ...(got.choose ? { choose: `The pages are in one of these folders: ${got.choose.join(', ')}` } : {}), type: r.projectType, startPage: r.entry, files: r.totalFiles, size: r.totalSizeLabel, frameworks: r.frameworkInfo.frameworks, missingFiles: r.missingResources, security: r.securityFindings, unsupported: r.unsupportedApis, layout: r.responsive.issues, webAddresses: r.externalDependencies.slice(0, 30), advice: r.platformSuggestions };
       } },
 
     { name: 'project_preview', title: 'See a project run', annotations: { ...READ, openWorldHint: true }, inputSchema: obj({ project: PROJECT, page: S('Page (default: the start page)'), width: { type: 'integer', minimum: 240, maximum: 3840 }, height: { type: 'integer', minimum: 240, maximum: 3840 }, script: S('JavaScript to run in the app first, for example document.querySelector("#start").click()'), wait_ms: { type: 'integer', minimum: 0, maximum: 15000 } }, ['project']),
@@ -188,7 +208,7 @@ export function projectTools(files, version) {
         if (set.icon) set.icon = at(path.join(dir, set.icon), { exists: true, kind: 'file' });
         const log = await runBuild([dir, `--targets=${targets.join(',')}`, `--out=${to}`, ...Object.entries(set).map(([k, v]) => `--${k}=${v}`), ...(test ? ['--test'] : [])], ctx);
         const made = fs.readFileSync(path.join(to, 'SHA256SUMS.txt'), 'utf8').trim().split('\n').map((l) => { const [h, n] = l.split('  '); return { file: path.join(to, n), size: formatBytes(fs.statSync(path.join(to, n)).size), sha256: h }; });
-        return { built: made, notes: log.split('\n').map((l) => l.trim()).filter((l) => /^(Note|Warning|Made|Tested|Nothing|Back)/.test(l)) };
+        return { built: made, notes: log.split('\n').map((l) => forTools(l.trim())).filter((l) => /^(Note|Warning|Made|Tested|Nothing|Back)/.test(l)) };
       } },
 
     { name: 'package_verify', title: 'Verify a package', annotations: READ, inputSchema: obj({ file: S('Package file', { minLength: 1 }) }, ['file']),

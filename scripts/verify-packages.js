@@ -486,16 +486,16 @@ async function main() {
   const iosName = `${SLUG}-v${VER}-ios-kit.zip`;
   const ios = readPkg(iosName);
   const iosMap = parseZipFileMap(ios);
-  const iconDir = 'ios/App/App/Assets.xcassets/AppIcon.appiconset';
-  assert(iosMap.has('capacitor.config.json') && iosMap.has(`${iconDir}/Contents.json`), 'iOS kit missing config or Contents.json');
-  for (const sz of [120, 152, 167, 180, 1024]) {
-    const info = pngInfo(iosMap.get(`${iconDir}/icon-${sz}.png`)?.data);
+  const iconDir = 'Assets.xcassets/AppIcon.appiconset';
+  assert(['WebApp.xcodeproj/project.pbxproj', 'WebApp.swift', 'Info.plist', 'PrivacyInfo.xcprivacy', `${iconDir}/Contents.json`].every((n) => iosMap.has(n)), 'iOS kit is not a complete Xcode project');
+  for (const sz of [1024]) {
+    const info = pngInfo(iosMap.get(`${iconDir}/AppIcon-${sz}.png`)?.data);
     assert(info && info.width === sz && info.height === sz && info.colorType === 2, `iOS icon-${sz}.png must be ${sz}x${sz} opaque RGB`);
   }
   const iosHtml = new TextDecoder().decode(iosMap.get('www/index.html').data);
   assert(/href="\.\/apple-touch-icon\.png"/i.test(iosHtml), 'iOS www/index.html missing apple-touch-icon link');
   assertHtmlRefsPresent(iosMap, 'www/', 'iOS Kit');
-  ok(iosName, `${formatBytes(ios.length)} · AppIcon.appiconset (5 opaque RGB) + 0 missing refs`);
+  ok(iosName, `${formatBytes(ios.length)} · Xcode project + 1024px icon + 0 missing refs`);
 
   console.log(`\nALL ${passed} / 11 RELEASE PACKAGES PASSED FULL BINARY, ICON, METADATA & SHA-256 VERIFICATION.`);
 }

@@ -378,3 +378,6 @@ html[data-uab-shell="app"] body #drop::before { background: linear-gradient(var(
 .uab-inspector #pv .hint { margin: 0 !important; font-size: 0.75rem !important; }
 @media screen and (max-width: 860px) { html[data-uab-shell="app"] body main button:is([data-bg], [data-ic]):not(#buildBtn) { width: 42px !important; height: 42px !important; min-width: 42px !important; min-height: 42px !important; } }
 html[data-uab-shell="app"] body main button:has(> small):not(#buildBtn) { min-height: 54px !important; }
+
+/* The note about project backups belongs to the project list above it, not to the field below. */
+#projBackAt:not([hidden]) { margin-bottom: 18px; }

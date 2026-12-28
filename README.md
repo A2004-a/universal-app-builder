@@ -36,22 +36,22 @@
 | **Windows** | `.exe`, share `.zip`, `.msix` | One file, nothing to install. Uses Edge or Chrome, which must be on the computer |
 | **Android** | `.apk`, `.aab` | Signed, ready for a phone or Google Play. No Android SDK needed |
 | **Linux** | `.deb`, `.tar.gz` | Needs Chrome, Chromium, Edge or Brave on the computer |
-| **iPhone, iPad** | Xcode kit, Home Screen app | Apple requires a Mac, Xcode and a developer account to finish an `.ipa` |
+| **iPhone, iPad** | Xcode project, Home Screen app | Open it on a Mac, choose your team, press Run. Apple requires a developer account for the App Store |
 | **Web** | PWA `.zip` | Installable and works offline once it is on an HTTPS site |
 
 Every file is checked after it is made: contents, checksum and, where there is one, the signature.
 
 ## Download
 
-Version 0.1.1 of the builder itself. All files and checksums are on the [release page](https://github.com/A2004-a/universal-app-builder/releases/tag/v0.1.1).
+Version 0.1.2 of the builder itself. All files and checksums are on the [release page](https://github.com/A2004-a/universal-app-builder/releases/tag/v0.1.2).
 
 | | Download | Size |
 | --- | --- | ---: |
-| **Mac** | [`.dmg`](https://github.com/A2004-a/universal-app-builder/releases/download/v0.1.1/universal-app-builder-v0.1.1-macos.dmg) | 3.7 MB |
-| **Windows** | [`.zip`](https://github.com/A2004-a/universal-app-builder/releases/download/v0.1.1/universal-app-builder-v0.1.1-win-x64.zip) or [`.exe`](https://github.com/A2004-a/universal-app-builder/releases/download/v0.1.1/universal-app-builder-v0.1.1-win-x64.exe) | 1.2 or 2.7 MB |
-| **Android** | [`.apk`](https://github.com/A2004-a/universal-app-builder/releases/download/v0.1.1/universal-app-builder-v0.1.1.apk) | 1.5 MB |
-| **Linux** | [`.deb`](https://github.com/A2004-a/universal-app-builder/releases/download/v0.1.1/universal-app-builder-v0.1.1-linux.deb) or [`.tar.gz`](https://github.com/A2004-a/universal-app-builder/releases/download/v0.1.1/universal-app-builder-v0.1.1-linux.tar.gz) | 1.5 or 1.3 MB |
-| **Your own site** | [PWA `.zip`](https://github.com/A2004-a/universal-app-builder/releases/download/v0.1.1/universal-app-builder-v0.1.1-pwa.zip) | 1.4 MB |
+| **Mac** | [`.dmg`](https://github.com/A2004-a/universal-app-builder/releases/download/v0.1.2/universal-app-builder-v0.1.2-macos.dmg) | 3.7 MB |
+| **Windows** | [`.zip`](https://github.com/A2004-a/universal-app-builder/releases/download/v0.1.2/universal-app-builder-v0.1.2-win-x64.zip) or [`.exe`](https://github.com/A2004-a/universal-app-builder/releases/download/v0.1.2/universal-app-builder-v0.1.2-win-x64.exe) | 1.2 or 2.7 MB |
+| **Android** | [`.apk`](https://github.com/A2004-a/universal-app-builder/releases/download/v0.1.2/universal-app-builder-v0.1.2.apk) | 1.5 MB |
+| **Linux** | [`.deb`](https://github.com/A2004-a/universal-app-builder/releases/download/v0.1.2/universal-app-builder-v0.1.2-linux.deb) or [`.tar.gz`](https://github.com/A2004-a/universal-app-builder/releases/download/v0.1.2/universal-app-builder-v0.1.2-linux.tar.gz) | 1.5 or 1.3 MB |
+| **Your own site** | [PWA `.zip`](https://github.com/A2004-a/universal-app-builder/releases/download/v0.1.2/universal-app-builder-v0.1.2-pwa.zip) | 1.4 MB |
 
 The apps are not registered with Apple or Microsoft, so the first start shows a warning:
 
