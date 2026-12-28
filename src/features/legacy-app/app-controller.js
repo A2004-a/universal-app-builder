@@ -1639,7 +1639,7 @@ function androidBridgeSave(bytes, name, type) {
 }
 function saveBytes(bytes, name, type) {
   if (window.__h2aCap) { window.__h2aCap.push({ name, bytes }); return; } // v2.70.0: Everything (.zip) collects the files instead of downloading each
-  if (!PUB && androidBridgeSave(bytes, name, type)) return;
+  if (!PUB && androidBridgeSave(bytes, name, type)) { window.__uabSave?.show(new Blob([bytes], { type }), name); return; }
   if (!PUB) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([bytes], { type })); a.download = name; a.rel = 'noopener'; a.style.display = 'none'; document.body.appendChild(a); a.click(); setTimeout(() => { a.remove(); URL.revokeObjectURL(a.href); }, 120000); return; }
   return (async () => {
     try {
@@ -1692,7 +1692,6 @@ function platformCheck(list, target) {
     if (target === 'ios') {
       if (/<(?:script|img|link|iframe|video|audio|source)\b[^>]*\s(?:src|href)\s*=\s*["']?http:\/\/(?!localhost|127\.|192\.168\.|10\.)/i.test(mk) || /\b(?:fetch|open)\s*\(\s*["']http:\/\/(?!localhost|127\.|192\.168\.|10\.)/i.test(code[p]))
         add(p, 'loads something over plain http://. iOS blocks it (App Transport Security) and Safari blocks it on https pages. Use the https:// address.');
-      if (/<a\b[^>]*\sdownload(?=[\s=>\/])/i.test(mk)) add(p, '<a download> links do not save files in the Xcode app.');
     }
     if (target === 'win' && /\shref\s*=\s*["']?(?:tel|sms|intent|market):/i.test(mk)) add(p, 'tel:, sms:, intent: and market: links do nothing on a PC.');
   }
@@ -1713,6 +1712,8 @@ function logPlatform(list, target, heading = true) {
 function assertNotBlank(path, data) {
   if (data.length < 200000 && !new TextDecoder().decode(data).replace(/<!--[\s\S]*?-->|<!doctype[^>]*>|<title\b[\s\S]*?<\/title>|<\/?(html|head|body|meta)\b[^>]*>/gi, '').trim()) throw new Error('Your start page ' + path + ' is empty, so the app would show a blank screen. Add content to it, or pick another Start page.');
 }
+// Apps that save or share files get a small script, because the web views inside apps do not do that by themselves
+function addSaveKit(out) { SaveKit.add(out).forEach((f, i) => { out[i] = f; }); }
 async function iosBundle(target = 'ios') {
   const entry = $('entry').value; if (!files.length || !entry) throw new Error(files.length && !files.some(f => /\.html?$/i.test(f.path)) ? 'None of your files is an .html page, so the app has no start page. Add your page (for example index.html) first.' : 'Add your files and pick a start page first.');
   const appName = $('appName').value.trim(); if (!appName) { const el = $('appName'); el.classList.add('bad'); stFix = 'appName'; revealField(el); throw new Error('Give your app a name.'); }
@@ -1727,6 +1728,7 @@ async function iosBundle(target = 'ios') {
     const clash = out.findIndex(f => f.path === 'index.html'); if (clash >= 0) { const spare = spareIndexName(out); out[clash].path = spare; log('Your root index.html was renamed to ' + spare + ' so the start page can open first. Links to index.html in your pages now open the start page instead; point them at ' + spare + ' if you meant the old page', 'w'); }
     out.push({ path: 'index.html', data: enc(redirectPage(entry)) });
   }
+  addSaveKit(out);
   return { out, entry, appName };
 }
 const verSlug = () => ($('verName').value.trim() || '1.0').replace(/^v(?=\d)/i, '').replace(/[^\w.\-]+/g, '').replace(/^[.\-]+|[.\-]+$/g, '') || '1.0';
@@ -4875,7 +4877,7 @@ $('testBtn').onclick = async () => {
   await T('Platform checks: iPhone / iPad and Windows', () => {
     const mk = o => Object.entries(o).map(([path, t]) => ({ path, data: te.encode(t) })), V = '<!doctype html><meta name="viewport" content="width=device-width">';
     const ios = platformCheck(mk({ 'index.html': V + '<script>navigator.bluetooth.requestDevice({});navigator.vibrate(5);window.addEventListener("beforeinstallprompt",function(){});new Notification("x")<\/script><img src="http://example.com/a.png"><a download href="x">d</a>' }), 'ios').join('|');
-    as(/Bluetooth/.test(ios) && /vibrate/.test(ios) && /beforeinstallprompt/.test(ios) && /notifications/.test(ios) && /plain http/.test(ios) && /download/.test(ios), 'iOS warnings missing: ' + ios);
+    as(/Bluetooth/.test(ios) && /vibrate/.test(ios) && /beforeinstallprompt/.test(ios) && /notifications/.test(ios) && /plain http/.test(ios), 'iOS warnings missing: ' + ios);
     const win = platformCheck(mk({ 'index.html': V + '<a href="tel:123">c</a><script>document.addEventListener("touchstart",function(){});navigator.vibrate(1)<\/script>' }), 'win').join('|');
     as(/tel:/.test(win) && /touch events/.test(win) && /vibrate/.test(win), 'Windows warnings missing: ' + win);
     as(platformCheck(mk({ 'index.html': V + '<script>document.addEventListener("touchstart",f);document.addEventListener("mousedown",f)<\/script>' }), 'win').length === 0, 'touch plus mouse should be fine');
@@ -4945,7 +4947,7 @@ $('testBtn').onclick = async () => {
   });
   await T('Check files keeps each file\'s messages together', () => {
     const V = '<!doctype html><meta name="viewport" content="width=device-width">', c = [];
-    lintBundle([{ path: 'a.html', data: te.encode(V + '<a download href="#">s</a><script>window.print()<\/script>') }, { path: 'b.html', data: te.encode(V + '<a download href="#">s</a><script>window.print()<\/script>') }], true, false, true, '', c);
+    lintBundle([{ path: 'a.html', data: te.encode(V + '<input type="file" aria-label="x" capture><script>window.print()<\/script>') }, { path: 'b.html', data: te.encode(V + '<input type="file" aria-label="x" capture><script>window.print()<\/script>') }], true, false, true, '', c);
     as(c.length === 4, 'expected 4 messages, got ' + c.length);
     as(c[0].startsWith('a.html') && c[1].startsWith('a.html') && c[2].startsWith('b.html') && c[3].startsWith('b.html'), 'messages are not grouped by file: ' + c.map(m => m.slice(0, 6)).join(','));
   });
@@ -4975,29 +4977,24 @@ $('testBtn').onclick = async () => {
   });
   await T('Newer code warnings skip bundled libraries', () => {
     const V = '<!doctype html><meta name="viewport" content="width=device-width">', code = 'a.download = "x"; var db = openDatabase("d", "1", "d", 1);', run = (path, h) => { const c = []; lintBundle([{ path: 'index.html', data: te.encode(V + '<script src="' + path + '"><\/script>') }, { path, data: te.encode(h) }], true, false, true, '', c); return c.join('|'); };
-    as(!/download link made in code|Web SQL/.test(run('lib/saver.js', code)), 'a file in lib/ was flagged');
-    as(!/download link made in code|Web SQL/.test(run('FileSaver.min.js', code)), 'a .min.js file was flagged');
-    as(/download link made in code/.test(run('app.js', code)) && /Web SQL/.test(run('app.js', code)), 'your own app.js was not flagged');
+    as(!/Web SQL/.test(run('lib/saver.js', code)), 'a file in lib/ was flagged');
+    as(!/Web SQL/.test(run('FileSaver.min.js', code)), 'a .min.js file was flagged');
+    as(/Web SQL/.test(run('app.js', code)), 'your own app.js was not flagged');
   });
-  await T('Download warning stays quiet when the file also offers sharing or copying', () => {
+  await T('Files saved or shared in code work, so Check files does not warn', () => {
     const V = '<!doctype html><meta name="viewport" content="width=device-width">', run = h => { const c = []; lintBundle([{ path: 'index.html', data: te.encode(V + h) }], true, false, true, '', c); return c.join('|'); };
-    as(!/download link made in code/.test(run('<script>a.download = "x.txt"; if (navigator.share) navigator.share({text: t})<\/script>')), 'a file with a share fallback was flagged');
-    as(!/download link made in code/.test(run('<script>a.download = "x.txt"; navigator.clipboard.writeText(t)<\/script>')), 'a file with a copy fallback was flagged');
-    as(/download link made in code/.test(run('<script>a.download = "x.txt"; a.click()<\/script>')), 'a download with no fallback was not flagged');
-  });
-  await T('Check files warns about downloads made in code', () => {
-    const V = '<!doctype html><meta name="viewport" content="width=device-width">', run = h => { const c = []; lintBundle([{ path: 'index.html', data: te.encode(V + h) }], true, false, true, '', c); return c.join('|'); };
-    as(/download link made in code/.test(run('<script>var a = document.createElement("a"); a.download = "x.txt"; a.click()<\/script>')), 'a.download = not flagged');
-    as(/download link made in code/.test(run('<script>a.setAttribute("download", "x.txt")<\/script>')), 'setAttribute download not flagged');
-    as(!/download link made in code/.test(run('<script>if (a.download == "x") {} var download = 1; o.downloadUrl = "y"; /* a.download = 1 */<\/script>')), 'a comparison, a variable or a comment was flagged');
+    as(!/download|share/.test(run('<script>var a = document.createElement("a"); a.download = "x.txt"; a.click(); navigator.share({title: 1})<\/script><a href="x.txt" download>d</a>')), 'saving or sharing was flagged');
+    const mk = s => [{ path: 'index.html', data: te.encode(V + s) }, { path: 'sub/p.html', data: te.encode('<!doctype html><html><head><title>p</title></head></html>') }], td = new TextDecoder();
+    const w = SaveKit.add(mk('<a href="x.txt" download>d</a>'));
+    as(w.length === 3 && td.decode(w[1].data).includes('<head><script src="../' + SaveKit.FILE), 'the saving script was not added');
+    as(SaveKit.add(mk('<p>x</p>')).length === 2, 'an app that saves nothing was changed');
   });
   await T('Check files stays quiet when the code checks for a feature first', () => {
     const V = '<!doctype html><meta name="viewport" content="width=device-width">', run = h => { const c = []; lintBundle([{ path: 'index.html', data: te.encode(V + h) }], true, false, true, '', c); return c.join('|'); };
-    as(!/navigator\.share/.test(run('<script>if (navigator.share) { navigator.share({title: 1}); }<\/script>')), 'a guarded share was flagged');
-    as(!/navigator\.share/.test(run('<script>if ("share" in navigator) navigator.share({title: 1})<\/script>')), 'an "in navigator" guard was ignored');
+    as(!/wakeLock/.test(run('<script>if ("wakeLock" in navigator) navigator.wakeLock.request("screen")<\/script>')), 'an "in navigator" guard was ignored');
     as(!/wakeLock/.test(run('<script>navigator.wakeLock && navigator.wakeLock.request("screen")<\/script>')), 'a guarded wakeLock was flagged');
     as(!/Payment Request/.test(run('<script>if (window.PaymentRequest) { var r = new PaymentRequest([], {}); }<\/script>')), 'a guarded PaymentRequest was flagged');
-    as(/navigator\.share/.test(run('<script>navigator.share({title: 1})<\/script>')), 'an unguarded share was not flagged');
+    as(/wakeLock/.test(run('<script>navigator.wakeLock.request("screen")<\/script>')), 'an unguarded wakeLock was not flagged');
   });
   await T('Check files warns about PaymentRequest', () => {
     const V = '<!doctype html><meta name="viewport" content="width=device-width">', run = h => { const c = []; lintBundle([{ path: 'index.html', data: te.encode(V + h) }], true, false, true, '', c); return c.join('|'); };
@@ -5393,7 +5390,7 @@ $('testBtn').onclick = async () => {
     as(/speech recognition/.test(run({ 'index.html': V + '<script>new webkitSpeechRecognition()<\/script>' })), 'speech recognition not flagged');
     as(/Bluetooth/.test(run({ 'index.html': V + '<script>navigator.bluetooth.requestDevice({})<\/script>' })), 'Web Bluetooth not flagged');
     as(/file picker/.test(run({ 'index.html': V + '<script>window.showOpenFilePicker()<\/script>' })), 'file picker API not flagged');
-    as(/navigator\.share/.test(run({ 'index.html': V + '<script>navigator.share({title:1})<\/script>' })), 'navigator.share not flagged');
+    as(/wakeLock/.test(run({ 'index.html': V + '<script>navigator.wakeLock.request()<\/script>' })), 'navigator.wakeLock not flagged');
     as(run({ 'index.html': V + '<script>var n="Notifications are off"<\/script>' }) === '', 'the word Notifications in text was flagged');
     as(/never closed/.test(run({ 'index.html': V + '<style>body{margin:0}<p>x' })), 'an unclosed style was not flagged');
     as(run({ 'index.html': V + '<script>var a=1<\/script><style>p{margin:0}</style>' }) === '', 'closed tags were flagged');
@@ -7073,7 +7070,6 @@ function lintBundle(list, net = true, ios = false, quiet = false, note = ' The b
         const mx = vv.match(/\bmaximum-scale\s*=\s*([\d.]+)/i);
         if (!/[{}$<>]/.test(vv) && (/\buser-scalable\s*=\s*(?:no|0)\b/i.test(vv) || (mx && +mx[1] <= 1))) warn(`${f.path}: the viewport tag stops people from zooming (user-scalable=no or maximum-scale=1), so small text cannot be enlarged. That is fine for a game, but for other apps remove it.`); }
       if (!/<meta[^>]+name\s*=\s*["']?viewport/i.test(P.markup)) warn(`${f.path}: no <meta name="viewport"> tag, so the page may look tiny on a phone. Add <meta name="viewport" content="width=device-width, initial-scale=1">.`);
-      if (!ios && /<a\b[^>]*\sdownload(?=[\s=>\/])/i.test(P.markup)) warn(`${f.path}: <a download> links will not save files in this build.`);
       if (!ios && P.tags.some(g => /^<input\b/i.test(g) && /\btype\s*=\s*["']?file\b/i.test(g) && /\scapture(?=[\s=>\/])/i.test(g))) warn(`${f.path}: an <input type="file" capture> opens the normal file picker in this build, not the camera. People can still choose a photo, so keep it, but do not tell them it opens the camera.`);
       if (!ios && P.tags.some(g => /^<input\b/i.test(g) && /\btype\s*=\s*["']?file\b/i.test(g) && /\s(?:webkit)?directory(?=[\s=>\/])/i.test(g))) warn(`${f.path}: an <input type="file" webkitdirectory> cannot pick a whole folder in this build. People can only choose files. Add "multiple" so they can select several at once.`);
       if (P.tags.some(g => /^<html\b/i.test(g) && /\smanifest\s*=/i.test(g))) warn(`${f.path}: <html manifest="..."> (the old offline cache) was removed from Chrome and does nothing. Your files already work offline inside the app, so remove the attribute.`);
@@ -7090,7 +7086,6 @@ function lintBundle(list, net = true, ios = false, quiet = false, note = ' The b
       [/\bnew\s+(?:window\s*\.\s*)?(?:webkit)?SpeechRecognition\b|\bwindow\s*\.\s*(?:webkit)?SpeechRecognition\b/, 'speech recognition (SpeechRecognition) does not work inside an APK.'],
       [/\bnavigator\s*(?:\?\.|\.)\s*(?:bluetooth|usb|serial|hid)\b/, 'Web Bluetooth, USB, Serial and HID are not available inside an APK.'],
       [/\bshow(?:Open|Save)FilePicker\s*\(|\bshowDirectoryPicker\s*\(/, 'the file picker API (showOpenFilePicker and similar) is not available inside an APK. Use <input type="file"> instead.'],
-      [/\bnavigator\s*\.\s*share\s*\(/, 'navigator.share() may not work inside an APK. Check for it first (if (navigator.share)) and have a fallback.'],
       [/\bWebAssembly\s*\.\s*(?:instantiateStreaming|compileStreaming)\s*\(/, 'WebAssembly.instantiateStreaming() needs the .wasm file to be served as application/wasm, which the app may not do. Load it with fetch(url).then(r => r.arrayBuffer()) and WebAssembly.instantiate(bytes) instead, which works everywhere.'],
       [/(?<![\w$.])print\s*\(\s*\)|\bwindow\s*\.\s*print\b/, 'window.print() does nothing inside an APK. Offer a download or share option instead.'],
       [/\.\s*(?:webkitR|mozR|msR|r)equestFullscreen\s*\(|\.\s*webkitEnterFullscreen\s*\(/, 'the Fullscreen API (requestFullscreen) does nothing inside an APK. Turn on \"Fullscreen\" in App details to hide the status bar instead.'],
@@ -7104,7 +7099,6 @@ function lintBundle(list, net = true, ios = false, quiet = false, note = ' The b
       [/\bnew\s+(?:window\s*\.\s*)?EyeDropper\s*\(|\bnavigator\s*(?:\?\.|\.)\s*contacts\s*(?:\?\.|\.)\s*select\b/, 'the colour picker tool (EyeDropper) and the contacts picker (navigator.contacts) are not available inside an APK. Use <input type="color"> or ask people to type the details.'],
       [/\bbeforeinstallprompt\b/, 'the "install app" prompt (beforeinstallprompt) never appears inside an APK, because the page is already an installed app. Any "Install" button that waits for it will stay hidden or do nothing. Remove it.'],
       [/\bnew\s+(?:window\s*\.\s*)?PaymentRequest\s*\(/, 'the Payment Request API (new PaymentRequest) may not work inside an APK. Check for it first (if (window.PaymentRequest)) and offer a normal payment link or form as a fallback.'],
-      [/\.\s*download\s*=(?!=)|\bsetAttribute\s*\(\s*["']download["']/, 'a download link made in code (a.download = ...) will not save the file in this build, because the app has no download handler. Offer sharing (navigator.share) or show the text so people can copy it.'],
       [/(?<![\w$.])openDatabase\s*\(|\bwindow\s*\.\s*openDatabase\b/, 'Web SQL (openDatabase) has been removed from current Chrome and Android WebView, so the database will not open. Use IndexedDB or localStorage instead.'],
       [/\bPublicKeyCredential\b|\bnavigator\s*(?:\?\.|\.)\s*credentials\s*(?:\?\.|\.)\s*(?:create|get)\s*\([^)]*publicKey/, 'passkeys and security keys (WebAuthn, PublicKeyCredential) do not work inside an APK. Check for it first (if (window.PublicKeyCredential)) and offer a normal sign-in as a fallback.'],
       [/\bnew\s+(?:window\s*\.\s*)?BarcodeDetector\s*\(/, 'barcode scanning (BarcodeDetector) is not available inside an APK. Check for it first (if (window.BarcodeDetector)) and use a JavaScript barcode library as a fallback.'],
@@ -7117,14 +7111,12 @@ function lintBundle(list, net = true, ios = false, quiet = false, note = ' The b
       [/\bwindow\s*\.\s*applicationCache\b|(?<![\w$.])applicationCache\s*\.\s*(?:update|swapCache|abort|status)\b/, 'the old offline cache (applicationCache) was removed from Chrome and does nothing. Your files already work offline inside the app, so remove this code.'],
     ]) if (re.test(c)) {
       // "Check for it first" warnings stay quiet when the code already does: if (navigator.share), 'share' in navigator, navigator.share && ...
-      const g = [['navigator.share()', 'share'], ['navigator.wakeLock', 'wakeLock'], ['Payment Request', 'PaymentRequest'], ['passkeys', 'PublicKeyCredential'], ['BarcodeDetector', 'BarcodeDetector'], ['NDEFReader', 'NDEFReader']].find(([k]) => msg.includes(k));
+      const g = [['navigator.wakeLock', 'wakeLock'], ['Payment Request', 'PaymentRequest'], ['passkeys', 'PublicKeyCredential'], ['BarcodeDetector', 'BarcodeDetector'], ['NDEFReader', 'NDEFReader']].find(([k]) => msg.includes(k));
       if (g && new RegExp(`['"]${g[1]}['"]\\s*in\\s*(?:navigator|window)|(?:^|[;{}(,\\n]|\\bif\\s*\\(|&&|\\|\\||\\?|!)\\s*!*\\s*(?:window\\s*\\.\\s*)?(?:navigator\\s*\\.\\s*)?${g[1]}\\s*(?:\\)|&&|\\|\\||\\?|;)`).test(c)) continue;
       if (msg.includes('SharedArrayBuffer') && /\btypeof\s+(?:window\s*\.\s*)?SharedArrayBuffer|\bcrossOriginIsolated\b|['\"]SharedArrayBuffer['\"]\s*in\s+(?:window|self|globalThis)|\b(?:window|self|globalThis)\s*\.\s*SharedArrayBuffer\s*(?:\)|&&|\|\||\?)/.test(c)) continue;
       if (msg.includes('extension code') && /\btypeof\s+(?:window\s*\.\s*)?chrome\b|\b(?:window\s*\.\s*)?chrome\s*&&|\bchrome\s*\.\s*(?:runtime|storage|tabs|extension)\s*(?:\)|&&|\|\||\?)|['\"]chrome['\"]\s*in\s+window/.test(c)) continue;
       // Bundled libraries (vendor/lib folders, *.min.js) are not the person's own code: skip the newer code warnings there
-      if (/(?:^|\/)(?:vendors?|libs?|node_modules|third[-_]?party)\/|[.-]min\.m?js$/i.test(f.path) && ['download link made in code', 'clipboard.readText', 'navigator.wakeLock', 'Payment Request', 'passkeys', 'Web SQL', 'extension code', 'SharedArrayBuffer', 'installed app', 'unload and beforeunload', 'old offline cache', 'screen direction', '"install app"'].some(k => msg.includes(k))) continue;
-      // A "Save" button that also offers sharing or copying already has a way out
-      if (msg.includes('download link made in code') && /\bnavigator\s*(?:\?\.|\.)\s*share\b|\bclipboard\s*(?:\?\.|\.)\s*writeText\b/.test(c)) continue;
+      if (/(?:^|\/)(?:vendors?|libs?|node_modules|third[-_]?party)\/|[.-]min\.m?js$/i.test(f.path) && ['clipboard.readText', 'navigator.wakeLock', 'Payment Request', 'passkeys', 'Web SQL', 'extension code', 'SharedArrayBuffer', 'installed app', 'unload and beforeunload', 'old offline cache', 'screen direction', '"install app"'].some(k => msg.includes(k))) continue;
       warn(`${f.path}: ${msg}`);
     }
     // vibrate() with "Allow vibration" off: the call runs but the phone never buzzes
@@ -7673,6 +7665,7 @@ $('buildBtn').onclick = async () => {
       const redirect = redirectPage(entry);
       out.push({ path: 'index.html', data: new TextEncoder().encode(redirect) });
     }
+    addSaveKit(out);
     const apk = await ApkCore.buildApk({
       appName, packageName: $('pkg').value.trim(), versionName: $('verName').value.trim() || '1.0', versionCode,
       screenOrientation: parseInt($('orient').value, 10), fullscreen: $('fullscreen').checked, cleartext: $('cleartext').checked,

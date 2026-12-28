@@ -201,7 +201,9 @@ export async function exportWebPwa(project, config = {}, { minify = true } = {})
   let hasManifest = false;
   let hasSw = false;
 
-  const plain = relativePaths(project.files.map((f) => ({ ...f, path: f.path.replace(/^\/+/, '') })));
+  const listed = project.files.map((f) => ({ ...f, path: f.path.replace(/^\/+/, ''), data: toBytes(f.data) }));
+  // On the iPhone Home Screen, apps that save files need help (the command line has added it already)
+  const plain = relativePaths(typeof SaveKit === 'undefined' ? listed : SaveKit.add(listed));
   for (const f of plain.files) {
     const { path } = f;
     if (path.toLowerCase() === 'manifest.webmanifest') hasManifest = true;

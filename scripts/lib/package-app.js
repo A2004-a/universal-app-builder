@@ -44,12 +44,13 @@ export async function packageApp(app, wanted, { key = null } = {}) {
 
   if (!app.files.some((f) => f.path === app.entry)) throw new Error(`The start page "${app.entry}" is not in the project.`);
   // Every packager opens index.html, so a start page with another name gets a small page that forwards to it.
-  const files = app.files.map((f) => ({ path: f.path, data: f.data }));
+  let files = app.files.map((f) => ({ path: f.path, data: f.data }));
   if (app.entry !== 'index.html') {
     if (files.some((f) => f.path === 'index.html')) throw new Error('The project has an index.html that is not the start page. Rename it, or use it as the start page.');
     const to = encodeURI(app.entry).replace(/#/g, '%23').replace(/\?/g, '%3F').replace(/"/g, '%22').replace(/&/g, '&amp;');
     files.push({ path: 'index.html', data: te.encode(`<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=${to}"><title></title>`) });
   }
+  files = e.SaveKit.add(files).map((f) => ({ path: f.path, data: own(f.data) })); // apps that save files need help inside a web view
 
   // Ask only for what the code really uses; the person still decides when the app needs it.
   const uses = e.detectHardware(files);

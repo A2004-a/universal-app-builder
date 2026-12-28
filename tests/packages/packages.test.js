@@ -177,3 +177,33 @@ test('the command line explains mistakes', async () => {
   await assert.rejects(build([site, '--id', 'com.a.b', '--targets', 'amiga', '--out', out], () => {}), /Unknown target/);
   await assert.rejects(build([path.join(tmp, 'missing')], () => {}), /does not exist/);
 });
+
+/** An app that saves files in the ways real pages do. */
+const EXPORTS = `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="connect-src 'self'"><title>Exports</title></head><body>x<a id="s" href="files/list.csv" download>list</a><script>
+window.__selftest='pending';const link=(h,n)=>{const a=document.createElement('a');a.href=h;a.download=n;a.click();return a};
+addEventListener('load',()=>{for(const n of['one.txt','two.txt']){const u=URL.createObjectURL(new Blob([n]));link(u,n);URL.revokeObjectURL(u)}
+link('data:text/csv;charset=utf-8,%C3%A9,3','data.csv');document.getElementById('s').click();
+const no=document.createElement('a');no.href='data:,x';no.download='cancelled.txt';no.onclick=e=>e.preventDefault();document.body.append(no);no.click();
+setTimeout(()=>{window.__selftest='done'},4500)});</script></body></html>`;
+
+test('apps that save files get the saving script first in every page, other apps stay unchanged', async () => {
+  const { SaveKit } = loadEngines(); const enc = (s) => new TextEncoder().encode(s); const text = (f) => new TextDecoder().decode(f.data);
+  const r = SaveKit.add([{ path: 'index.html', data: enc(EXPORTS) }, { path: 'a/b/c.html', data: enc('<!doctype html><title>x</title>') }]);
+  assert.deepEqual(Array.from(r, (f) => f.path), ['index.html', 'a/b/c.html', SaveKit.FILE]);
+  assert.ok(text(r[0]).startsWith(`<!doctype html><html><head><script src="${SaveKit.FILE}"></script><meta charset`), 'before the security policy of the page');
+  assert.equal(text(r[1]), `<!doctype html><script src="../../${SaveKit.FILE}"></script><title>x</title>`);
+  assert.equal(SaveKit.add(r).length, 3, 'never twice');
+  const plain = [{ path: 'index.html', data: enc('<p>hello</p>') }]; assert.equal(SaveKit.add(plain), plain);
+  for (const f of await made) if (f.format === 'APK') assert.ok(!listZipEntries(f.data).some((x) => (x.path || x.name || x).toString().endsWith(SaveKit.FILE)));
+});
+
+test('a Mac app saves every file: two at once, freed at once, data addresses and packed files', { skip: !MAC && 'needs macOS' }, async () => {
+  const src = path.join(tmp, 'exports'); const to = path.join(tmp, 'exports-out'); const app = path.join(tmp, 'exports-app'); const saved = path.join(tmp, 'exports-saved');
+  fs.mkdirSync(path.join(src, 'files'), { recursive: true }); fs.mkdirSync(saved); fs.writeFileSync(path.join(src, 'index.html'), EXPORTS); fs.writeFileSync(path.join(src, 'files/list.csv'), 'a,b\n');
+  const r = await build([src, '--id', 'com.test.exports', '--targets', 'macos:app', '--out', to], () => {});
+  execFileSync('ditto', ['-x', '-k', path.join(to, r[0].name), app]);
+  const bundle = fs.readdirSync(app).find((n) => n.endsWith('.app'));
+  execFileSync(path.join(app, bundle, 'Contents/MacOS/launcher'), ['--selftest', saved], { timeout: 40000, stdio: 'pipe' });
+  assert.deepEqual(fs.readdirSync(saved).sort(), ['data.csv', 'list.csv', 'one.txt', 'two.txt']);
+  assert.equal(fs.readFileSync(path.join(saved, 'one.txt'), 'utf8'), 'one.txt'); assert.equal(fs.readFileSync(path.join(saved, 'data.csv'), 'utf8'), 'é,3');
+});

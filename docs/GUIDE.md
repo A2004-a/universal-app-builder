@@ -159,6 +159,24 @@ For code signing, set `WIN_CSC_LINK` and `WIN_CSC_KEY_PASSWORD` via environment 
 
 ---
 
+## Files that your app saves
+
+Download links, `a.download`, `blob:` and `data:` addresses and `navigator.share({ files })` work in finished apps without changes to your code. When an app uses any of these, the builder adds a small script, `uab-save.js`, to the packed copy; your own files stay as they are.
+
+| Platform | Where a saved file goes |
+| --- | --- |
+| **Android** | The **Downloads** folder. On Android 9 and older, the app's own folder. Files given to `navigator.share()` are saved there too. |
+| **iPhone, Xcode app** | The share sheet opens: choose **Save to Files**. |
+| **iPhone, Home Screen web app** | The share sheet opens. If iOS wants another tap first, a bar with **Save or share** appears. |
+| **Mac** | A Save window, or straight to Downloads if you choose that. |
+| **Windows, Linux** | The Downloads folder of Edge or Chrome. |
+
+`showSaveFilePicker()` works only on Windows and Linux. Use a download link as well.
+
+An app that was built before this change must be built again.
+
+---
+
 ## macOS Build Guide
 
 #### Option 1: Built-in Browser Packager (Ready Now)
@@ -261,6 +279,6 @@ Set `APP_MAINTAINER` via environment variable before building.
 3. **Native Windows Installers & Authenticode Signing**: `electron-builder`, `makensis`, `wix`, `makeappx`, `signtool`, and VS Build Tools are not installed on the current host.
 4. **Native Linux Packaging**: Requires a Linux host or Docker container for AppImage, RPM, Flatpak, and Snap packages. The built-in `.deb` was checked for structure, not installed on a Linux machine.
    **Windows and Linux apps** open in a browser that is already installed; only the Mac app has its own window.
-5. **Browser tests**: `npm run test:browser` drives every feature through its real buttons and opens the files it saves (47 checks, in four windows at once). It needs Playwright, which is not a dependency: `npm i --no-save playwright && npx playwright install chromium`. The TypeScript/JSX check (`F08`) downloads the compiler, so it runs only when named: `npm run test:browser -- F08`.
+5. **Browser tests**: `npm run test:browser` drives every feature through its real buttons and opens the files it saves (49 checks, in four windows at once). It needs Playwright, which is not a dependency: `npm i --no-save playwright && npx playwright install chromium`. The TypeScript/JSX check (`F08`) downloads the compiler, so it runs only when named: `npm run test:browser -- F08`.
 6. **Legacy Monolithic Controller**: `src/features/legacy-app/app-controller.js` (861 KB) remains safely encapsulated in its original IIFE to guarantee zero regressions until Playwright E2E gates exist for incremental decomposition.
 7. **Installation & Runtime Verification**: The Universal Build Engine explicitly leaves `installationTested`, `runtimeTested`, and `releaseReady` as `false` until real device/installer verification is executed.

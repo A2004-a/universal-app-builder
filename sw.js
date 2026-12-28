@@ -43,6 +43,7 @@ const CORE_ASSETS = [
   './src/platforms/android/dex-payload.js',
   './src/platforms/ios/adapter.js',
   './src/platforms/ios/xcode-project.js',
+  './src/platforms/shared/save-kit.js',
   './src/platforms/linux/adapter.js',
   './src/platforms/macos/adapter.js',
   './src/platforms/macos/host-payload.js',

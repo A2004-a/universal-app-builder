@@ -64,6 +64,7 @@ export function validateProject() {
     'src/platforms/macos/host-payload.js',
     'src/platforms/macos/native-bundle.js',
     'src/platforms/ios/xcode-project.js',
+    'src/platforms/shared/save-kit.js',
     'public/packaging/dmg-background.png',
     'src/core/platform-ui.js',
     'src/core/app-shell.js',

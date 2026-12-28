@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+- **Fixed**: exports in finished **Mac and iPhone** apps: a link to a file inside the app saved nothing, and only the last of several files was kept.
+- **Fixed**: exports in finished **Android** apps: files from `data:` addresses lost their name, files that the page frees at once or guards with a security policy were lost, and `navigator.share()` dropped files. They now go to Downloads.
+- **Fixed**: web apps on the iPhone Home Screen, the builder included, can save files. They use the share sheet.
+- **Added**: on a phone, the builder shows a bar with **Share** and **Save again** after every export.
+- **Fixed**: the file check said that download links do not work in Android and iPhone apps.
+
 ## 0.1.2 (2026-12-28)
 - **Added**: the iPhone kit is now a finished Xcode project. Open `WebApp.xcodeproj`, choose your team and press Run. Before, you had to make the project yourself or install XcodeGen, and the kit from the command line had no project at all.
 - **Added**: the command line and the AI assistant tools find the project's own icon, and use the app's name instead of the whole page title.

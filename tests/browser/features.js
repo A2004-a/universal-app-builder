@@ -201,5 +201,29 @@
     await example(); window.h2aGo('details'); await wait(300); if (innerWidth < 1180) return 'window too narrow for the panel'; const p = $('uabInspector'); ok(p.offsetParent || p.getClientRects().length, 'panel hidden'); set('appName', 'Panel Test'); set('pkg', 'com.acme.panel'); await until(() => /Panel Test/.test(p.innerText) && /com\.acme\.panel/.test(p.innerText), 3000); ok(/Panel Test/.test(p.innerText), 'name not mirrored'); ok(/com\.acme\.panel/.test(p.innerText), 'package not mirrored');
     $('inspRun').click(); ok(await until(() => p.querySelector('iframe'), 8000), 'preview did not start in the panel');
   });
+  await T('N06', 'Finished apps save files on Android and iPhone', async () => {
+    // A page of its own plays the phone: the script must be there before anything else runs
+    const phone = async (before) => {
+      const f = document.createElement('iframe'); f.style.cssText = 'position:fixed;left:-900px;width:400px;height:600px'; document.body.append(f); const w = f.contentWindow; w.got = [];
+      const set2 = (o, k, value) => Object.defineProperty(o, k, { value, configurable: true, writable: true }); before(w, set2);
+      const s = w.document.createElement('script'); s.textContent = SaveKit.SCRIPT; w.document.head.append(s);
+      const link = (h, n) => { const a = w.document.createElement('a'); a.href = h; a.download = n; a.click(); };
+      for (const n of ['one.txt', 'two.txt']) { const u = w.URL.createObjectURL(new w.Blob([n])); link(u, n); w.URL.revokeObjectURL(u); }
+      link('data:text/csv;base64,YSwx', 'data.csv'); link('data:text/plain,%C3%A9', 'e.txt'); return { w, f };
+    };
+    const want = [['one.txt', 7], ['two.txt', 7], ['data.csv', 3], ['e.txt', 2]];
+    const parts2 = {}; const a = await phone((w, set2) => {
+      set2(w.navigator, 'share', undefined); set2(w.navigator, 'canShare', undefined);
+      w.AndroidApp = { begin(id, name) { parts2[id] = [name, 0]; }, chunk(id, b) { parts2[id][1] += atob(b).length; }, end(id) { w.got.push(parts2[id]); }, fail() { w.got.push('failed'); }, share(t, x) { w.got.push(x); } };
+    });
+    ok(await until(() => a.w.got.length >= 4, 5000), `Android saved ${a.w.got.length} of 4`); eq(a.w.got, want, 'Android');
+    await a.w.navigator.share({ files: [new a.w.File(['12'], 'shared.pdf')] }); await a.w.navigator.share({ text: 'hi', url: 'https://x.y' }); eq(a.w.got.slice(4), [['shared.pdf', 2], 'hi\nhttps://x.y'], 'Android share'); a.f.remove();
+    let tapped = false; const i = await phone((w, set2) => {
+      set2(w.navigator, 'standalone', true); set2(w.navigator, 'canShare', (d) => Boolean(d.files));
+      set2(w.navigator, 'share', async (d) => { if (!tapped) throw new w.DOMException('needs a tap', 'NotAllowedError'); for (const x of d.files) w.got.push([x.name, x.size]); });
+    });
+    ok(await until(() => /e\.txt/.test(i.w.document.getElementById('uabSaved')?.textContent || ''), 4000), 'iPhone: no Save or share bar'); tapped = true;
+    i.w.document.querySelector('#uabSaved button').click(); await wait(100); eq(i.w.got, want, 'iPhone'); ok(!i.w.document.getElementById('uabSaved'), 'iPhone: the bar stayed'); i.f.remove();
+  });
   window.__features = R;
 })();
