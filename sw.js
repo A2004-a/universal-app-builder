@@ -1,5 +1,5 @@
 /* Universal App Builder: offline support. Online, pages always get the newest files; offline, the last good copy. */
-const CACHE_NAME = 'uab-shell-v0.1.2';
+const CACHE_NAME = 'uab-shell-v0.1.3';
 // Kept complete by scripts/validate-project.js, which compares this list with index.html and the modules it loads.
 const CORE_ASSETS = [
   './',

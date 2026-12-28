@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.3 (2026-12-28)
 - **Fixed**: exports in finished **Mac and iPhone** apps: a link to a file inside the app saved nothing, and only the last of several files was kept.
 - **Fixed**: exports in finished **Android** apps: files from `data:` addresses lost their name, files that the page frees at once or guards with a security policy were lost, and `navigator.share()` dropped files. They now go to Downloads.
 - **Fixed**: web apps on the iPhone Home Screen, the builder included, can save files. They use the share sheet.

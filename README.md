@@ -36,15 +36,15 @@
 
 ## Download
 
-Version 0.1.2. All files and their checksums are on the [release page](https://github.com/A2004-a/universal-app-builder/releases/tag/v0.1.2).
+Version 0.1.3. All files and their checksums are on the [release page](https://github.com/A2004-a/universal-app-builder/releases/tag/v0.1.3).
 
 | | Download | Size |
 | --- | --- | ---: |
-| **Mac** | [`.dmg`](https://github.com/A2004-a/universal-app-builder/releases/download/v0.1.2/universal-app-builder-v0.1.2-macos.dmg) | 3.7 MB |
-| **Windows** | [`.zip`](https://github.com/A2004-a/universal-app-builder/releases/download/v0.1.2/universal-app-builder-v0.1.2-win-x64.zip) or [`.exe`](https://github.com/A2004-a/universal-app-builder/releases/download/v0.1.2/universal-app-builder-v0.1.2-win-x64.exe) | 1.2 or 2.7 MB |
-| **Android** | [`.apk`](https://github.com/A2004-a/universal-app-builder/releases/download/v0.1.2/universal-app-builder-v0.1.2.apk) | 1.5 MB |
-| **Linux** | [`.deb`](https://github.com/A2004-a/universal-app-builder/releases/download/v0.1.2/universal-app-builder-v0.1.2-linux.deb) or [`.tar.gz`](https://github.com/A2004-a/universal-app-builder/releases/download/v0.1.2/universal-app-builder-v0.1.2-linux.tar.gz) | 1.6 or 1.3 MB |
-| **Your own site** | [PWA `.zip`](https://github.com/A2004-a/universal-app-builder/releases/download/v0.1.2/universal-app-builder-v0.1.2-pwa.zip) | 1.4 MB |
+| **Mac** | [`.dmg`](https://github.com/A2004-a/universal-app-builder/releases/download/v0.1.3/universal-app-builder-v0.1.3-macos.dmg) | 3.7 MB |
+| **Windows** | [`.zip`](https://github.com/A2004-a/universal-app-builder/releases/download/v0.1.3/universal-app-builder-v0.1.3-win-x64.zip) or [`.exe`](https://github.com/A2004-a/universal-app-builder/releases/download/v0.1.3/universal-app-builder-v0.1.3-win-x64.exe) | 1.2 or 2.7 MB |
+| **Android** | [`.apk`](https://github.com/A2004-a/universal-app-builder/releases/download/v0.1.3/universal-app-builder-v0.1.3.apk) | 1.5 MB |
+| **Linux** | [`.deb`](https://github.com/A2004-a/universal-app-builder/releases/download/v0.1.3/universal-app-builder-v0.1.3-linux.deb) or [`.tar.gz`](https://github.com/A2004-a/universal-app-builder/releases/download/v0.1.3/universal-app-builder-v0.1.3-linux.tar.gz) | 1.6 or 1.3 MB |
+| **Your own site** | [PWA `.zip`](https://github.com/A2004-a/universal-app-builder/releases/download/v0.1.3/universal-app-builder-v0.1.3-pwa.zip) | 1.4 MB |
 
 **The first start shows a warning**, because the apps are not registered with Apple or Microsoft:
 
